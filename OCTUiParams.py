@@ -34,11 +34,14 @@ class UiParams:
     vtx: VtxEngineParams = field(default_factory=VtxEngineParams)
     scn: ScanParams = field(default_factory=lambda: ScanParams())
     settings: dict[str, Any] = field(default_factory=lambda: {})
+    # root folder for saved volume data; "" means not set (SaveVolumeGroupBox uses its default).
+    # Config files written before this field existed don't have it and load with the default.
+    data_root: str = ""
 
 
 def pickle_uiparams(u: UiParams):
     local_logger.debug("pickling a UiParams instance")
-    return UiParams, (u.vtx, u.scn, u.settings)
+    return UiParams, (u.vtx, u.scn, u.settings, u.data_root)
 
 
 copyreg.pickle(UiParams, pickle_uiparams)
@@ -150,6 +153,7 @@ class OCTUiParams:
             self._vtx = params.vtx
             self._scn = params.scn
             self._settings = params.settings
+            self._data_root = params.data_root
             local_logger.info("created dummy config file")
         else:
             self.load()
@@ -201,6 +205,17 @@ class OCTUiParams:
             self._settings = value
 
     @property
+    def data_root(self) -> str:
+        """Root folder for saved volume data, or "" if not set."""
+        return self._data_root
+
+    @data_root.setter
+    def data_root(self, value: str):
+        if not self._data_root == value:
+            self._isdirty = True
+            self._data_root = value
+
+    @property
     def path(self):
         return self.__cfgpath
 
@@ -229,6 +244,7 @@ class OCTUiParams:
         self._vtx = params.vtx
         self._scn = params.scn
         self._settings = params.settings
+        self._data_root = params.data_root
         self.__cfgpath = use_this_path
 
     def isdirty(self):
@@ -254,7 +270,7 @@ class OCTUiParams:
             use_this_path.parent.mkdir(exist_ok=True)
 
         with use_this_path.open(mode="w", encoding="utf-8") as f:
-            params = UiParams(self._vtx, self._scn, self._settings)
+            params = UiParams(self._vtx, self._scn, self._settings, self._data_root)
             json.dump(params, f, indent=2, cls=_octui_encoder)
 
 

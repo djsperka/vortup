@@ -97,6 +97,11 @@ class OCTUi(QObject):
         self._octDialog.gbSaveVolumes.saveNVolumes.connect(self.saveNVolumes)
         self._octDialog.gbSaveVolumes.saveContVolumes.connect(self.saveContVolumes)
         self._octDialog.gbSaveVolumes.enableSaving(False)
+        # restore the data folder. If it no longer exists the group box keeps its default for
+        # this run, but the saved value is left alone so the config isn't changed silently.
+        if self._params.data_root:
+            self._octDialog.gbSaveVolumes.setDataRoot(self._params.data_root)
+        self._octDialog.gbSaveVolumes.dataRootChanged.connect(self.dataRootChanged)
         self._octDialog.dialogClosing.connect(self.dialogClosing)
         self._octDialog.pbEtc.clicked.connect(self.etcClicked)
         self._octDialog.pbStart.clicked.connect(self.startClicked)
@@ -125,6 +130,11 @@ class OCTUi(QObject):
             # separately tell engine to update
             self._vtxengine.update_dispersion(dispersion)
             self._logger.info("Updated dispersion to ({:e},{:e})".format(*dispersion))
+
+    def dataRootChanged(self, folder: str):
+        # marks the params dirty, so the folder is saved if the user saves on exit
+        self._params.data_root = folder
+        self._logger.info("Data folder set to {0:s}".format(folder))
 
     def dialogClosing(self):
         self.stopClicked()

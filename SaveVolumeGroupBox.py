@@ -14,6 +14,8 @@ class SaveVolumeGroupBox(QGroupBox, Ui_SaveVolumeGroupBox):
     # signal emitted with dialog is closing
     saveContVolumes = pyqtSignal()
     saveNVolumes = pyqtSignal(int)
+    # emitted with the new folder when the user picks a data folder
+    dataRootChanged = pyqtSignal(str)
     saveContText = "Save Continuous"
     stopContText = "STOP Save Continuous"
 
@@ -25,15 +27,9 @@ class SaveVolumeGroupBox(QGroupBox, Ui_SaveVolumeGroupBox):
         super().__init__(parent)
         self.setupUi(self)
         self.pbSelectFolder.clicked.connect(self.__getFolder)
-        if root_folder is None:
-            self.pathDataRoot = Path(user_data_dir())
-        else:
-            p = Path(root_folder)
-            if not p.is_dir():
-                logger.warning("SaveVolumeGroupBox: given folder is not a folder: {0:s}".format(root_folder))
-                self.pathDataRoot = Path(user_data_dir())
-            else:
-                self.pathDataRoot = p
+        self.pathDataRoot = Path(user_data_dir())
+        if root_folder is not None:
+            self.setDataRoot(root_folder)
         self.__updateLabels()
         self.pbSaveContinuous.clicked.connect(self.saveContVolumes)
         self.pbSaveFixedN.clicked.connect(self.__saveFixedN)
@@ -71,10 +67,26 @@ class SaveVolumeGroupBox(QGroupBox, Ui_SaveVolumeGroupBox):
     #                 self._extension = extension
     #     self.__enableDisable()
 
+    def setDataRoot(self, folder: str) -> bool:
+        """Use `folder` as the data root if it is an existing folder.
+
+        Otherwise log a warning and keep the current folder. Returns True if the folder was used.
+        Does not emit dataRootChanged, which is only for the user's choices.
+        """
+        p = Path(folder)
+        if not p.is_dir():
+            logger.warning("Data folder {0:s} is not an existing folder, using {1:s}".format(folder, str(self.pathDataRoot)))
+            return False
+        self.pathDataRoot = p
+        self.__updateLabels()
+        return True
+
     def __getFolder(self, folder: str = ""):
-        selected_folder = QFileDialog.getExistingDirectory(self, "Select folder")
+        # start the picker at the current folder
+        selected_folder = QFileDialog.getExistingDirectory(self, "Select folder", str(self.pathDataRoot))
         if len(selected_folder) > 0:
             self.pathDataRoot = Path(selected_folder)
+            self.dataRootChanged.emit(str(self.pathDataRoot))
         self.__updateLabels()
 
     def __updateLabels(self):

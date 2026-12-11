@@ -57,6 +57,7 @@ pip install -e C:\work\pkgs\vortex-tools
 - `vtx: VtxEngineParams` holds hardware and engine settings. It is edited in `VtxEngineParamsDialog`.
 - `scn: ScanParams` holds `current_index` plus a `scans` dict mapping a name to `RasterScanParams | AimingScanParams | LineScanParams | GalvoTuningScanParams`.
 - `settings` holds per-scan plot settings such as ranges and ylims, as returned by `helper.getSettings()`.
+- `data_root` is the folder chosen in the "Saving Volume Data" box (`SaveVolumeGroupBox`). It is `""` when not set, which is also how config files written before this field existed load.
 - `_octui_decoder.from_dict` works out which dataclass to build **from the set of keys present**. If you add or rename a field on a params dataclass, update the matching key-set check and constructor call in the decoder. Otherwise old config files will load as plain dicts or will raise errors.
 - Setters mark the params dirty. On close the app offers to save.
 
