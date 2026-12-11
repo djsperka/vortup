@@ -23,6 +23,7 @@ from vortex.scan import FreeformScan, FreeformScanConfig, RasterScanConfig
 from vortex.storage import SimpleStackUInt16
 from vortex_tools.ui.display import CrossSectionImageWidget
 
+from ImageContrastPanel import ImageContrastPanel
 from OCTUiParams import OCTUiParams
 from ScanConfigWidget import LineScanConfigWidget
 from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
@@ -45,6 +46,7 @@ class LineScanGUIHelper(ScanGUIHelper):
         # These are saved here (they are also in _components, as part of the plot_widget)
         # for convenience
         self._cross_widget = None
+        self._cross_panel = None
         self._ascan_trace_widget = None
 
         # self._plot_widget = self.linePlotWidget()
@@ -91,7 +93,7 @@ class LineScanGUIHelper(ScanGUIHelper):
 
     def getSettings(self) -> dict[str, Any]:
         settings: dict[str, Any] = {}
-        settings['cross.range'] = self._cross_widget._range
+        settings.update(self._cross_panel.getSettings('cross'))
         settings['ascan.ylim'] = list(self._ascan_trace_widget.get_ylim())
         return settings
 
@@ -210,6 +212,7 @@ class LineScanGUIHelper(ScanGUIHelper):
     def getPlotWidget(self, ascan_endpoint) -> QWidget:
         # self._mpsw = MPSW()
         self._cross_widget = CrossSectionImageWidget(ascan_endpoint, cmap=mpl.colormaps["gray"], title="Cross section")
+        self._cross_panel = ImageContrastPanel(self._cross_widget)
         self._ascan_trace_widget = TraceWidget(
             ascan_endpoint,
             title="Ascan",
@@ -223,8 +226,7 @@ class LineScanGUIHelper(ScanGUIHelper):
         )
 
         # apply settings
-        if "cross.range" in self.settings:
-            self._cross_widget._range = self.settings["cross.range"]
+        self._cross_panel.applySettings(self.settings, "cross")
 
         if "ascan.ylim" in self.settings:
             self._ascan_trace_widget.set_ylim(self.settings["ascan.ylim"])
@@ -234,7 +236,7 @@ class LineScanGUIHelper(ScanGUIHelper):
 
         #
         hbox = QHBoxLayout()
-        hbox.addWidget(self._cross_widget)
+        hbox.addWidget(self._cross_panel)
         hbox.addWidget(self._ascan_trace_widget)
         w = QWidget()
         w.setLayout(hbox)

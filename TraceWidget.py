@@ -9,6 +9,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QKeyEvent, QPaintEvent
+from vortex_tools.ui.keyhelp import KeyHelp, KeyHelpMixin
 
 _logger = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ class BidirectionalProfileTrace:
 # FigureCanvasQTAgg is a widget. Call update() to invalidate and trigger a paintEvent.
 
 
-class TraceWidget(FigureCanvas):
+class TraceWidget(KeyHelpMixin, FigureCanvas):
     """Line plot of one or more traces computed from an endpoint.
 
     What is plotted comes from ``trace``, a TraceSource (see ``AscanRangeTrace`` and
@@ -123,6 +124,7 @@ class TraceWidget(FigureCanvas):
 
     - Y: fit the y limits to the data seen over one full volume.
     - L: toggle the y axis between linear and log. Each scale keeps its own limits.
+    - ? or F1: show the keys over the plot.
     """
 
     def __init__(
@@ -341,6 +343,9 @@ class TraceWidget(FigureCanvas):
 
     def paintEvent(self, e: QPaintEvent) -> None:
         if not self._invalidated:
+            # nothing new to plot, but repaint the canvas from its buffer: the area may have been
+            # exposed (e.g. the key help overlay was hidden)
+            super().paintEvent(e)
             return
 
         (have_data, must_plot) = self.get_xy_data()
@@ -387,7 +392,19 @@ class TraceWidget(FigureCanvas):
     def clear(self):
         self._axes.clear()
 
+    def _key_help(self) -> list[KeyHelp]:
+        """Keys handled by keyPressEvent, for the key help overlay and status-bar summary."""
+        return [
+            KeyHelp("Y", "Fit the y limits to the data seen over the next full volume", "Y autoscale"),
+            KeyHelp("L", "Toggle the y axis between linear and log", "L log/linear"),
+        ]
+
+    def _key_help_title(self) -> str:
+        return self._title or "Trace"
+
     def keyPressEvent(self, e: QKeyEvent) -> None:
+        if self.handle_key_help(e):
+            return
         if e.key() == Qt.Key.Key_Y:
             if not self._update_ylim:
                 self._update_ylim = True

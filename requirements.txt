@@ -7,3 +7,4 @@ pyqt5==5.15
 pyserial
 GitPython
 scientific_spinbox==1.0.1b1
+pyqtgraph==0.14.0

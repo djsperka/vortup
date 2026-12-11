@@ -22,6 +22,7 @@ from vortex.scan import RasterScan, RasterScanConfig
 from vortex.storage import SimpleStackUInt16
 from vortex_tools.ui.display import CrossSectionImageWidget, RasterEnFaceWidget
 
+from ImageContrastPanel import ImageContrastPanel
 from MultiPlotSelectWidget import MPSW
 from OCTUiParams import OCTUiParams
 from ScanConfigWidget import RasterScanConfigWidget
@@ -38,6 +39,8 @@ class RasterScanGUIHelper(ScanGUIHelper):
         self._edit_widget.setRasterScanParams(self.params)
         self._raster_widget = None
         self._cross_widget = None
+        self._raster_panel = None
+        self._cross_panel = None
         self._ascan_trace_widget = None
         self._spectra_trace_widget = None
         self._mpsw = None
@@ -45,8 +48,8 @@ class RasterScanGUIHelper(ScanGUIHelper):
 
     def getSettings(self) -> dict[str, Any]:
         settings = {}
-        settings["enface.range"] = self._raster_widget._range
-        settings["cross.range"] = self._cross_widget._range
+        settings.update(self._raster_panel.getSettings("enface"))
+        settings.update(self._cross_panel.getSettings("cross"))
         settings["ascan.ylim"] = list(self._ascan_trace_widget.get_ylim())
         settings["spectra.ylim"] = list(self._spectra_trace_widget.get_ylim())
         return settings
@@ -205,6 +208,8 @@ class RasterScanGUIHelper(ScanGUIHelper):
         self._tabwidget = QTabWidget()
         self._raster_widget = RasterEnFaceWidget(ascan_endpoint, cmap=mpl.colormaps["gray"])
         self._cross_widget = CrossSectionImageWidget(ascan_endpoint, cmap=mpl.colormaps["gray"])
+        self._raster_panel = ImageContrastPanel(self._raster_widget)
+        self._cross_panel = ImageContrastPanel(self._cross_widget)
         self._ascan_trace_widget = TraceWidget(
             ascan_endpoint,
             title="ascan",
@@ -226,11 +231,8 @@ class RasterScanGUIHelper(ScanGUIHelper):
         self._mpsw.save.connect(self._savedata)
 
         # apply settings
-        if "enface.range" in self.settings:
-            self._raster_widget._range = self.settings["enface.range"]
-
-        if "cross.range" in self.settings:
-            self._cross_widget._range = self.settings["cross.range"]
+        self._raster_panel.applySettings(self.settings, "enface")
+        self._cross_panel.applySettings(self.settings, "cross")
 
         if "ascan.ylim" in self.settings:
             self._ascan_trace_widget.set_ylim(self.settings["ascan.ylim"])
@@ -248,8 +250,8 @@ class RasterScanGUIHelper(ScanGUIHelper):
         tab0 = QWidget()
         vbox = QVBoxLayout()
         hbox_upper = QHBoxLayout()
-        hbox_upper.addWidget(self._raster_widget)
-        hbox_upper.addWidget(self._cross_widget)
+        hbox_upper.addWidget(self._raster_panel)
+        hbox_upper.addWidget(self._cross_panel)
         hbox_lower = QHBoxLayout()
         hbox_lower.addWidget(self._spectra_trace_widget)
         hbox_lower.addWidget(self._ascan_trace_widget)

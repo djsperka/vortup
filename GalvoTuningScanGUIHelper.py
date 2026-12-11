@@ -21,6 +21,7 @@ from vortex.scan import RasterScan, RasterScanConfig
 from vortex.storage import SimpleStackUInt16
 from vortex_tools.ui.display import CrossSectionImageWidget
 
+from ImageContrastPanel import ImageContrastPanel
 from OCTUiParams import OCTUiParams
 from ScanConfigWidget import GalvoTuningScanConfigWidget
 from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
@@ -40,6 +41,8 @@ class GalvoTuningScanGUIHelper(ScanGUIHelper):
         self._edit_widget.setGalvoTuningScanParams(self.params)
         self._cross_widget_1 = None
         self._cross_widget_2 = None
+        self._cross_panel_1 = None
+        self._cross_panel_2 = None
         self._linescan_trace_widget = None
         # self._plot_widget = self.galvoTuningPlotWidget()
 
@@ -80,8 +83,8 @@ class GalvoTuningScanGUIHelper(ScanGUIHelper):
 
     def getSettings(self) -> dict[str, Any]:
         settings = {}
-        settings["cross1.range"] = self._cross_widget_1._range
-        settings["cross2.range"] = self._cross_widget_2._range
+        settings.update(self._cross_panel_1.getSettings("cross1"))
+        settings.update(self._cross_panel_2.getSettings("cross2"))
         settings["linescan.ylim"] = list(self._linescan_trace_widget.get_ylim())
         return settings
 
@@ -172,6 +175,8 @@ class GalvoTuningScanGUIHelper(ScanGUIHelper):
     def getPlotWidget(self, ascan_endpoint) -> QWidget:
         self._cross_widget_1 = CrossSectionImageWidget(ascan_endpoint, cmap=mpl.colormaps["gray"], title="one way")
         self._cross_widget_2 = CrossSectionImageWidget(ascan_endpoint, cmap=mpl.colormaps["gray"], title="other way")
+        self._cross_panel_1 = ImageContrastPanel(self._cross_widget_1)
+        self._cross_panel_2 = ImageContrastPanel(self._cross_widget_2)
         self._linescan_trace_widget = TraceWidget(
             ascan_endpoint,
             title="Galvo tuning",
@@ -182,11 +187,8 @@ class GalvoTuningScanGUIHelper(ScanGUIHelper):
         )
 
         # apply settings
-        if "cross1.range" in self.settings:
-            self._cross_widget_1._range = self.settings["cross1.range"]
-
-        if "cross2.range" in self.settings:
-            self._cross_widget_2._range = self.settings["cross2.range"]
+        self._cross_panel_1.applySettings(self.settings, "cross1")
+        self._cross_panel_2.applySettings(self.settings, "cross2")
 
         if "linescan.ylim" in self.settings:
             self._linescan_trace_widget.set_ylim(self.settings["linescan.ylim"])
@@ -197,8 +199,8 @@ class GalvoTuningScanGUIHelper(ScanGUIHelper):
         #
         hbox = QHBoxLayout()
         vbox_left = QVBoxLayout()
-        vbox_left.addWidget(self._cross_widget_1)
-        vbox_left.addWidget(self._cross_widget_2)
+        vbox_left.addWidget(self._cross_panel_1)
+        vbox_left.addWidget(self._cross_panel_2)
         vbox_right = QVBoxLayout()
         vbox_right.addWidget(self._linescan_trace_widget)
         hbox.addLayout(vbox_left)

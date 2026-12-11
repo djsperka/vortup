@@ -21,6 +21,7 @@ from vortex.scan import RadialScan, RadialScanConfig
 from vortex.storage import SimpleStackUInt16
 from vortex_tools.ui.display import CrossSectionImageWidget
 
+from ImageContrastPanel import ImageContrastPanel
 from OCTUiParams import OCTUiParams
 from ScanConfigWidget import AimingScanConfigWidget
 from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
@@ -40,6 +41,8 @@ class AimingScanGUIHelper(ScanGUIHelper):
         self._edit_widget.setAimingScanParams(self.params)
         self._cross_widget_1 = None
         self._cross_widget_2 = None
+        self._cross_panel_1 = None
+        self._cross_panel_2 = None
         self._ascan_trace_widget = None
         self._spectra_trace_widget = None
         # self._plot_widget = self.aimingPlotWidget()
@@ -67,8 +70,8 @@ class AimingScanGUIHelper(ScanGUIHelper):
 
     def getSettings(self) -> dict[str, Any]:
         settings = {}
-        settings["cross1.range"] = self._cross_widget_1._range
-        settings["cross2.range"] = self._cross_widget_2._range
+        settings.update(self._cross_panel_1.getSettings("cross1"))
+        settings.update(self._cross_panel_2.getSettings("cross2"))
         settings["ascan.ylim"] = list(self._ascan_trace_widget.get_ylim())
         settings["spectra.ylim"] = list(self._spectra_trace_widget.get_ylim())
         return settings
@@ -161,6 +164,8 @@ class AimingScanGUIHelper(ScanGUIHelper):
     def getPlotWidget(self, ascan_endpoint, spectra_endpoint) -> QWidget:
         self._cross_widget_1 = CrossSectionImageWidget(ascan_endpoint, cmap=mpl.colormaps["gray"], title="horiz")
         self._cross_widget_2 = CrossSectionImageWidget(ascan_endpoint, cmap=mpl.colormaps["gray"], title="vert")
+        self._cross_panel_1 = ImageContrastPanel(self._cross_widget_1)
+        self._cross_panel_2 = ImageContrastPanel(self._cross_widget_2)
         self._ascan_trace_widget = TraceWidget(
             ascan_endpoint,
             title="ascan",
@@ -182,11 +187,8 @@ class AimingScanGUIHelper(ScanGUIHelper):
         )
 
         # apply settings
-        if "cross1.range" in self.settings:
-            self._cross_widget_1._range = self.settings["cross1.range"]
-
-        if "cross.range" in self.settings:
-            self._cross_widget_2._range = self.settings["cross2.range"]
+        self._cross_panel_1.applySettings(self.settings, "cross1")
+        self._cross_panel_2.applySettings(self.settings, "cross2")
 
         if "ascan.ylim" in self.settings:
             self._ascan_trace_widget.set_ylim(self.settings["ascan.ylim"])
@@ -201,8 +203,8 @@ class AimingScanGUIHelper(ScanGUIHelper):
         #
         vbox = QVBoxLayout()
         hbox_upper = QHBoxLayout()
-        hbox_upper.addWidget(self._cross_widget_1)
-        hbox_upper.addWidget(self._cross_widget_2)
+        hbox_upper.addWidget(self._cross_panel_1)
+        hbox_upper.addWidget(self._cross_panel_2)
         hbox_lower = QHBoxLayout()
         hbox_lower.addWidget(self._spectra_trace_widget)
         hbox_lower.addWidget(self._ascan_trace_widget)

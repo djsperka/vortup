@@ -62,7 +62,10 @@ class OCTUi(QObject):
 
         self._octDialog = OCTUiMainWindow()
 
-        # add a permanent status widget to the status bar
+        # add permanent status widgets to the status bar. The clock is a permanent widget (not
+        # showMessage) so the temporary message area stays free for the plots' key hints.
+        self._labelClock = QLabel()
+        self._octDialog.statusBar().addPermanentWidget(self._labelClock)
         self._labelEngineStatus = QLabel("Not started...")
         self._octDialog.statusBar().addPermanentWidget(self._labelEngineStatus)
 
@@ -265,7 +268,7 @@ class OCTUi(QObject):
         current_time = QDateTime.currentDateTime()
         formatted_time = current_time.toString("yyyy-MM-dd hh:mm:ss dddd")
         # self._logger.info(formatted_time)
-        self._octDialog.statusBar().showMessage(formatted_time)
+        self._labelClock.setText(formatted_time)
         status = self._vtxengine._engine.status()
         if status.active:
             self._labelEngineStatus.setText(
