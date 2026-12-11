@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -9,6 +10,16 @@ from qtpy.QtWidgets import QApplication, QGridLayout, QLabel, QMainWindow, QWidg
 
 logger = logging.getLogger(__name__)
 COLOR_WHITE = QColor(255, 255, 255)
+
+
+def _default_render(data: np.ndarray) -> np.ndarray:
+    """Default thumbnail: uint8 2-D data shown as is; anything else scaled min..max to gray."""
+    if data.dtype == np.uint8 and data.ndim == 2:
+        return data
+    d = data.astype(np.float32)
+    (lo, hi) = (float(np.nanmin(d)), float(np.nanmax(d)))
+    scaled = (d - lo) / (hi - lo) if hi > lo else np.zeros_like(d)
+    return (np.nan_to_num(scaled) * 255).astype(np.uint8)
 
 class MyImageWidget(QLabel):
     __clicked_signal = Signal(int, int, name="clicked")
@@ -29,6 +40,7 @@ class MyImageWidget(QLabel):
         self._selected = False
         self._latest = False
         self._original_pixmap = None
+        self._image: np.ndarray | None = None  # buffer behind the last QImage
         self._first_show = False
 
     @property
@@ -47,15 +59,19 @@ class MyImageWidget(QLabel):
     def latest(self, value: bool):
         self._latest = bool(value)
 
-    def set_image(self, data: np.ndarray):
-        #        qrgb_dict = {'r': lambda x: QtGui.qRgb(x, 0, 0),
-        #              'g': lambda x: QtGui.qRgb(0, x, 0),
-        #              'b': lambda x: QtGui.qRgb(0, 0, x)}
-        # colortable = [qrgb_dict[color](i) for i in range(256)]
-        s = data.shape
-        img = QImage(data, s[1], s[0], s[1], QImage.Format_Indexed8)
-        qpix = QPixmap(QImage(img))
-        self._original_pixmap = qpix
+    def set_image(self, image: np.ndarray):
+        """Show an image: RGBA uint8 (H, W, 4), or grayscale uint8 (H, W)."""
+        # QImage doesn't copy the buffer, so keep a reference while the QImage exists
+        self._image = np.ascontiguousarray(image, dtype=np.uint8)
+        (h, w) = self._image.shape[:2]
+        if self._image.ndim == 3 and self._image.shape[2] == 4:
+            img = QImage(self._image.data, w, h, 4 * w, QImage.Format_RGBA8888)
+        elif self._image.ndim == 2:
+            img = QImage(self._image.data, w, h, w, QImage.Format_Grayscale8)
+        else:
+            raise ValueError(f"set_image needs (H, W, 4) RGBA or (H, W) grayscale uint8, not {image.shape}")
+        # QPixmap.fromImage copies the pixels, so the pixmap doesn't depend on the buffer
+        self._original_pixmap = QPixmap.fromImage(img)
         self._scaleAndSetPixmap()
         self.update()
 
@@ -136,6 +152,8 @@ class MPSW(QWidget):
         self._rows = rows
         self._columns = columns
         self._last_position = (0, 0)  # this will keep track of the last position that was updated
+        # draws a thumbnail from the stored ascan_data; see set_renderer()
+        self._renderer: Callable[[np.ndarray], np.ndarray] = _default_render
 
         layout = QGridLayout()
 
@@ -156,6 +174,21 @@ class MPSW(QWidget):
                 layout.addWidget(self._widgets[j][i], j, i)
 
         self.setLayout(layout)
+
+    def set_renderer(self, renderer: Callable[[np.ndarray], np.ndarray] | None) -> None:
+        """Set how thumbnails are drawn: renderer(ascan_data) returns an RGBA (H, W, 4) or
+        grayscale (H, W) uint8 image. None restores the default (see _default_render).
+        Existing thumbnails are redrawn."""
+        self._renderer = renderer if renderer is not None else _default_render
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Redraw every thumbnail from its stored data, e.g. after the renderer's display
+        range changed."""
+        for r in range(self._rows):
+            for c in range(self._columns):
+                if self._data[r][c] is not None:
+                    self._widgets[r][c].set_image(self._renderer(self._data[r][c].ascan_data))
 
     def get_data(self, r, c) -> MPSWData:
         if r < self._rows and c < self._columns:
@@ -204,8 +237,9 @@ class MPSW(QWidget):
         post_data from any other thread.
         """
         (r, c) = self._next_position()
+        # keep the raw data (it is what gets saved); draw the thumbnail through the renderer
         self._data[r][c] = MPSWData(ascan_data, spectra_data)
-        self._widgets[r][c].set_image(ascan_data)
+        self._widgets[r][c].set_image(self._renderer(ascan_data))
         self._widgets[self._last_position[0]][self._last_position[1]].latest = False
         self._widgets[r][c].latest = True
         self._last_position = (r, c)

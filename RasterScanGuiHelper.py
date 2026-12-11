@@ -112,18 +112,33 @@ class RasterScanGUIHelper(ScanGUIHelper):
                 spectra_data = volume.copy()
                 # self._logger.info("spectra nbytes: {0:d}".format(spectra_data.nbytes))
 
-            # ascan_data is a current en face image.
+            # ascan_data is a current en face image, as the default tab shows it.
             # Ascan endpoint is a device endpoint: volume is a cupy array. Run the reduction on
             # the endpoint's stream so it is ordered after vortex's writes. get() copies to host
             # and waits for the stream, so no extra copy() or synchronize() is needed.
             with self.components.ascan_endpoint.tensor as volume:
-                # self._logger.info("ascan shape {0:d} x {1:d} x {2:d}, type {3:s}".format(shape[0], shape[1], shape[2], str(type(volume))))
                 with self.components.ascan_endpoint.stream:
-                    ascan_data = volume.max(axis=2).transpose().get()
+                    ascan_data = self._enface(volume).get()
             # print("volume cb_volume() spectra shape ", spectra_data.shape, " ascan shape ", ascan_data.shape)
             # This callback runs on a vortex worker thread. post_data hands the (copied) arrays
             # to the GUI thread; calling add_data here would touch Qt widgets off-thread.
             self._mpsw.post_data(ascan_data, spectra_data)
+
+    def _enface(self, volume):
+        """En face of a volume (B-scans x A-scans x depth) as the default tab's en face shows it:
+        max over the cross-section's depth slab if one is set, else over full depth. Rows are
+        B-scans. Works on cupy or numpy arrays."""
+        section = self._raster_widget.section  # read once: it is set on the GUI thread
+        if section is not None:
+            volume = volume[..., slice(*section)]
+        return volume.max(axis=2)
+
+    def _render_enface(self, data: np.ndarray) -> np.ndarray:
+        """RGBA thumbnail of an en face with the default tab's current range and colormap (the
+        same mapping as the en face widget)."""
+        (lo, hi) = self._raster_widget.range
+        scaled = (data.astype(np.float32) - lo) / (hi - lo) if hi != lo else np.zeros(data.shape, np.float32)
+        return self._raster_widget.colormap(scaled, bytes=True)
 
     def volume(self, sample_idx: int, scan_idx: int, volume_idx: int) -> None:
         """volume callback for managing plots
@@ -231,6 +246,8 @@ class RasterScanGUIHelper(ScanGUIHelper):
         )
         self._mpsw = MPSW(parent=None, columns=3, rows=3)
         self._mpsw.save.connect(self._savedata)
+        # thumbnails use the default tab's en face range and colormap
+        self._mpsw.set_renderer(self._render_enface)
 
         # apply settings
         self._raster_panel.applySettings(self.settings, "enface")
@@ -300,6 +317,8 @@ class RasterScanGUIHelper(ScanGUIHelper):
         # self.components.storage.save(data)
 
     def _tabCurrentChanged(self, newindex):
-        # self._logger.info("tabCurrentChanged to {:d}".format(newindex))
-        # self._logger.info("current is {:d}".format(self._tabwidget.currentIndex()))
-        pass
+        # The DAQ tab (index 1): redraw the thumbnails with the default tab's current range,
+        # which may have changed since they were drawn. The en face doesn't repaint while
+        # hidden, so its range can't change (e.g. by continuous auto-contrast) while here.
+        if newindex == 1:
+            self._mpsw.refresh()
