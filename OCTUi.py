@@ -394,15 +394,15 @@ class OCTUi(QObject):
             self._savingVolumesRequested = False
             return
 
-        # HACK: dump the spectra endpoint's buffer. This is the volume that just ended, not the
-        # first saved volume, which starts now.
-        import numpy as np
+        # # HACK: dump the spectra endpoint's buffer. This is the volume that just ended, not the
+        # # first saved volume, which starts now.
+        # import numpy as np
 
-        with helper.components.spectra_endpoint.tensor as volume:
-            tmpFilename = baseFilename + ".dat"
-            with open(tmpFilename, "wb") as f:
-                np.save(f, volume)
-                self._logger.info("Saved data to {0:s}".format(tmpFilename))
+        # with helper.components.spectra_endpoint.tensor as volume:
+        #     tmpFilename = baseFilename + ".dat"
+        #     with open(tmpFilename, "wb") as f:
+        #         np.save(f, volume)
+        #         self._logger.info("Saved data to {0:s}".format(tmpFilename))
 
         # Create SimpleStackConfig to config storage
         npsc = SimpleStackConfig()
