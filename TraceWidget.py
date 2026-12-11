@@ -70,6 +70,11 @@ class AscanRangeTrace:
             trace = zavg
         return [trace[self.samples] * self.factor]
 
+    def x_values(self, n: int) -> list[int]:
+        """Sample numbers (0-based) of the ``n`` plotted points, so a sub-range keeps its real positions."""
+        start = self.samples.start or 0
+        return list(range(start, start + n))
+
 
 class BidirectionalProfileTrace:
     """Two lines along the scan line, for tuning galvo delay on a bidirectional line scan.
@@ -324,10 +329,13 @@ class TraceWidget(KeyHelpMixin, FigureCanvas):
                     )
             have_data = True
 
-            # check for x data (all lines have the same length)
+            # check for x data (all lines have the same length). Traces that know their x
+            # positions (AscanRangeTrace: sample numbers) give them; otherwise 1..n.
             n = len(self._ydata[0])
-            if self._xdata is None or n != len(self._xdata):
-                self._xdata = list(range(1, n + 1))
+            x_values = getattr(self._trace, "x_values", None)
+            xdata = x_values(n) if x_values is not None else list(range(1, n + 1))
+            if self._xdata is None or xdata != self._xdata:
+                self._xdata = xdata
                 must_plot = True
 
             # number of lines changed?
@@ -364,6 +372,10 @@ class TraceWidget(KeyHelpMixin, FigureCanvas):
                 self._line2ds.extend(self._axes.plot(self._xdata, y, color=color, label=label))
             if self._labels:
                 self._axes.legend()
+            # fit x to the new lines only: data limits otherwise keep the removed lines' range
+            # (e.g. after set_samples narrows the plot). y limits are managed by set_ylim.
+            self._axes.relim()
+            self._axes.autoscale_view(scalex=True, scaley=False)
         else:
             for line, y in zip(self._line2ds, self._ydata, strict=True):
                 line.set_ydata(y)
@@ -391,6 +403,20 @@ class TraceWidget(KeyHelpMixin, FigureCanvas):
 
     def clear(self):
         self._axes.clear()
+
+    def set_samples(self, samples: slice) -> None:
+        """Plot only these samples of each trace (e.g. a cross-section's depth slab).
+
+        ``slice(None)`` plots them all. Only for traces with a ``samples`` setting
+        (AscanRangeTrace); others log a warning and are unchanged.
+        """
+        if not hasattr(self._trace, "samples"):
+            _logger.warning("%s: trace %s has no samples setting", self._title, type(self._trace).__name__)
+            return
+        self._trace.samples = samples
+        # the x values change, so get_xy_data replots; draw now even if no new data arrives
+        self._invalidated = True
+        self.update()
 
     def _key_help(self) -> list[KeyHelp]:
         """Keys handled by keyPressEvent, for the key help overlay and status-bar summary."""

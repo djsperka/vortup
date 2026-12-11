@@ -94,7 +94,8 @@ class LineScanGUIHelper(ScanGUIHelper):
     def getSettings(self) -> dict[str, Any]:
         settings: dict[str, Any] = {}
         settings.update(self._cross_panel.getSettings('cross'))
-        settings['ascan.ylim'] = list(self._ascan_trace_widget.get_ylim())
+        # ascan.ylim.db: limits in dB. The old ascan.ylim key held scaled values and is ignored.
+        settings['ascan.ylim.db'] = list(self._ascan_trace_widget.get_ylim())
         return settings
 
     def getScan(self, doStrobe: bool = False) -> FreeformScan:
@@ -209,6 +210,13 @@ class LineScanGUIHelper(ScanGUIHelper):
             plot_widget=self.getPlotWidget(ascan_endpoint),
         )
 
+    def new_slice(self, y0, y1):
+        # the cross-section's depth slab (rows y0..y1, end exclusive)
+        self._ascan_trace_widget.set_samples(slice(int(y0), int(y1)))
+
+    def slice_cleared(self):
+        self._ascan_trace_widget.set_samples(slice(None))
+
     def getPlotWidget(self, ascan_endpoint) -> QWidget:
         # self._mpsw = MPSW()
         self._cross_widget = CrossSectionImageWidget(ascan_endpoint, cmap=mpl.colormaps["gray"], title="Cross section")
@@ -216,11 +224,13 @@ class LineScanGUIHelper(ScanGUIHelper):
         self._ascan_trace_widget = TraceWidget(
             ascan_endpoint,
             title="Ascan",
-            yscale="log",
             mode="mean",
             ascans=slice(None),
-            factor=20,
-            ylabel="log",
+            # vortex A-scans are 20*log10|IFFT|, i.e. dB (already logarithmic: linear axis); the
+            # index is depth
+            xlabel="Depth (pixel)",
+            ylabel="Intensity (dB)",
+            ylim=(0, 80),  # typical A-scan dB range until saved limits or Y refit
             color="r",
             grid=True,
         )
@@ -228,8 +238,12 @@ class LineScanGUIHelper(ScanGUIHelper):
         # apply settings
         self._cross_panel.applySettings(self.settings, "cross")
 
-        if "ascan.ylim" in self.settings:
-            self._ascan_trace_widget.set_ylim(self.settings["ascan.ylim"])
+        if "ascan.ylim.db" in self.settings:
+            self._ascan_trace_widget.set_ylim(self.settings["ascan.ylim.db"])
+
+        # the cross-section's depth slab limits the A-scan plot
+        self._cross_widget.new_slice.connect(self.new_slice)
+        self._cross_widget.slice_cleared.connect(self.slice_cleared)
 
         # callbacks
         ascan_endpoint.aggregate_segment_callback = self.cb_ascan

@@ -50,7 +50,8 @@ class RasterScanGUIHelper(ScanGUIHelper):
         settings = {}
         settings.update(self._raster_panel.getSettings("enface"))
         settings.update(self._cross_panel.getSettings("cross"))
-        settings["ascan.ylim"] = list(self._ascan_trace_widget.get_ylim())
+        # ascan.ylim.db: limits in dB. The old ascan.ylim key held scaled values and is ignored.
+        settings["ascan.ylim.db"] = list(self._ascan_trace_widget.get_ylim())
         settings["spectra.ylim"] = list(self._spectra_trace_widget.get_ylim())
         return settings
 
@@ -214,10 +215,11 @@ class RasterScanGUIHelper(ScanGUIHelper):
             ascan_endpoint,
             title="ascan",
             mode="mean",
-            samples=slice(0, 100),
-            factor=10,
-            xlabel="K-clock sample",
-            ylabel="mV",
+            samples=slice(None),  # whole A-scan; a cross-section depth slab narrows it (new_slice)
+            # vortex A-scans are 20*log10|IFFT|, i.e. dB; the index is depth
+            xlabel="Depth (pixel)",
+            ylabel="Intensity (dB)",
+            ylim=(0, 80),  # typical A-scan dB range until saved limits or Y refit
         )
         self._spectra_trace_widget = TraceWidget(
             spectra_endpoint,
@@ -234,8 +236,8 @@ class RasterScanGUIHelper(ScanGUIHelper):
         self._raster_panel.applySettings(self.settings, "enface")
         self._cross_panel.applySettings(self.settings, "cross")
 
-        if "ascan.ylim" in self.settings:
-            self._ascan_trace_widget.set_ylim(self.settings["ascan.ylim"])
+        if "ascan.ylim.db" in self.settings:
+            self._ascan_trace_widget.set_ylim(self.settings["ascan.ylim.db"])
 
         if "spectra.ylim" in self.settings:
             self._spectra_trace_widget.set_ylim(self.settings["spectra.ylim"])
@@ -245,6 +247,7 @@ class RasterScanGUIHelper(ScanGUIHelper):
 
         # connect signals for cross section drawing widget
         self._cross_widget.new_slice.connect(self.new_slice)
+        self._cross_widget.slice_cleared.connect(self.slice_cleared)
 
         # make first tab page
         tab0 = QWidget()
@@ -273,7 +276,14 @@ class RasterScanGUIHelper(ScanGUIHelper):
         return self._tabwidget
 
     def new_slice(self, y0, y1):
+        # the cross-section's depth slab (rows y0..y1, end exclusive) limits the en face and the
+        # A-scan plot; the raw spectra plot is in k-space, where depth rows don't apply
         self._raster_widget.section = (int(y0), int(y1))
+        self._ascan_trace_widget.set_samples(slice(int(y0), int(y1)))
+
+    def slice_cleared(self):
+        self._raster_widget.section = None
+        self._ascan_trace_widget.set_samples(slice(None))
 
     def _savedata(self, r, c):
         self._logger.info("save data at r={:d} c={:d}".format(r, c))

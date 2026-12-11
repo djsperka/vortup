@@ -72,7 +72,8 @@ class AimingScanGUIHelper(ScanGUIHelper):
         settings = {}
         settings.update(self._cross_panel_1.getSettings("cross1"))
         settings.update(self._cross_panel_2.getSettings("cross2"))
-        settings["ascan.ylim"] = list(self._ascan_trace_widget.get_ylim())
+        # ascan.ylim.db: limits in dB. The old ascan.ylim key held scaled values and is ignored.
+        settings["ascan.ylim.db"] = list(self._ascan_trace_widget.get_ylim())
         settings["spectra.ylim"] = list(self._spectra_trace_widget.get_ylim())
         return settings
 
@@ -161,6 +162,13 @@ class AimingScanGUIHelper(ScanGUIHelper):
             plot_widget=self.getPlotWidget(ascan_endpoint, spectra_endpoint),
         )
 
+    def new_slice(self, y0, y1):
+        # a cross-section's depth slab (rows y0..y1, end exclusive)
+        self._ascan_trace_widget.set_samples(slice(int(y0), int(y1)))
+
+    def slice_cleared(self):
+        self._ascan_trace_widget.set_samples(slice(None))
+
     def getPlotWidget(self, ascan_endpoint, spectra_endpoint) -> QWidget:
         self._cross_widget_1 = CrossSectionImageWidget(ascan_endpoint, cmap=mpl.colormaps["gray"], title="horiz")
         self._cross_widget_2 = CrossSectionImageWidget(ascan_endpoint, cmap=mpl.colormaps["gray"], title="vert")
@@ -169,11 +177,13 @@ class AimingScanGUIHelper(ScanGUIHelper):
         self._ascan_trace_widget = TraceWidget(
             ascan_endpoint,
             title="ascan",
-            yscale="log",
             mode="mean",
             ascans=slice(None),
-            factor=20,
-            ylabel="log",
+            # vortex A-scans are 20*log10|IFFT|, i.e. dB (already logarithmic: linear axis); the
+            # index is depth
+            xlabel="Depth (pixel)",
+            ylabel="Intensity (dB)",
+            ylim=(0, 80),  # typical A-scan dB range until saved limits or Y refit
             color="r",
             grid=True,
         )
@@ -190,11 +200,17 @@ class AimingScanGUIHelper(ScanGUIHelper):
         self._cross_panel_1.applySettings(self.settings, "cross1")
         self._cross_panel_2.applySettings(self.settings, "cross2")
 
-        if "ascan.ylim" in self.settings:
-            self._ascan_trace_widget.set_ylim(self.settings["ascan.ylim"])
+        if "ascan.ylim.db" in self.settings:
+            self._ascan_trace_widget.set_ylim(self.settings["ascan.ylim.db"])
 
         if "spectra.ylim" in self.settings:
             self._spectra_trace_widget.set_ylim(self.settings["spectra.ylim"])
+
+        # a depth slab on either cross-section limits the A-scan plot (the latest one wins); the
+        # raw spectra plot is in k-space, where depth rows don't apply
+        for cross in (self._cross_widget_1, self._cross_widget_2):
+            cross.new_slice.connect(self.new_slice)
+            cross.slice_cleared.connect(self.slice_cleared)
 
         # callbacks
         ascan_endpoint.aggregate_segment_callback = self.cb_ascan

@@ -28,6 +28,8 @@ pre-commit install        # run ruff on every commit
 
 `OCTShow.py` is a standalone viewer for volumes saved by OCTUi. The saved `.npy` holds raw uint16 spectra, shape `(volumes, bscans, ascans, samples, 1)`, so it reprocesses them with vortex's `CUDAProcessor`, set up as in `VtxBaseEngine` (shared `spectral_filter()`) and using the sibling `.conf`. It shows the result in the same widgets as OCTUi by wrapping the volume in a host "endpoint" (`HostVolumeEndpoint`).
 
+**Depth slab**: S on a cross-section, then two clicks, chooses a depth slab, i.e. rows of the A-scan. The fork's `UCDNumpyImageWidget` stores it in data rows (`slab`) and emits `new_slice(r0, r1)`. Home emits `slice_cleared`. The helpers apply the slab to the en face (`section`) and to the A-scan plot (`TraceWidget.set_samples`), but not to the raw spectra plot, which is in k-space.
+
 There is no test suite or build step. `TestPlotWidget.py`, `*_example.py`, `myqt_app.py`, `scan_explorer.py` and `Galvo.py` are standalone scripts and manual test harnesses, run directly with `python <file>`.
 
 `OCTUi.py` calls `git describe` on this repo at startup (GitPython), so it must run from a git checkout.

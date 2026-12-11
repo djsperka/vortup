@@ -197,7 +197,7 @@ class CursorEnFaceWidget(RasterEnFaceWidget):
         return super()._key_help() + [
             KeyHelp("Click / drag", "Choose the b-scan shown in the cross-section", "click b-scan"),
             KeyHelp("Up / Down", "Previous / next b-scan (Shift: by 10)", "Up/Down b-scan"),
-            KeyHelp("D", "Full depth again, after choosing a depth slab with S on the cross-section"),
+            KeyHelp("D", "Clear the depth slab chosen with S on the cross-section (as Home there does)"),
         ]
 
     def keyPressEvent(self, e: QKeyEvent) -> None:
@@ -297,8 +297,9 @@ class OCTShowWindow(QMainWindow):
         self._cross_panel = ImageContrastPanel(self._cross)
 
         self._enface.bscanSelected.connect(self.setBscan)
-        self._enface.fullDepthRequested.connect(self._fullDepth)
+        self._enface.fullDepthRequested.connect(self._clearSlab)
         self._cross.new_slice.connect(self._depthSlab)
+        self._cross.slice_cleared.connect(self._fullDepth)
 
         # controls
         self._volume_spin = QSpinBox()
@@ -401,6 +402,14 @@ class OCTShowWindow(QMainWindow):
         self._enface.section = (int(y0), int(y1))
         self._enface.notify_all()
         self._updateInfo()
+
+    def _clearSlab(self) -> None:
+        # D on the en face: remove the slab on the cross-section too (its slice_cleared signal
+        # then restores the full depth), so the lines and the en face always agree
+        if self._cross.slab is not None:
+            self._cross.clear_slab()
+        else:
+            self._fullDepth()
 
     def _fullDepth(self) -> None:
         self._enface.section = None
