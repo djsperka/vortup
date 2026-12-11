@@ -13,6 +13,16 @@ from VtxEngineParams import AcquisitionType, VtxEngineParams
 LOGGER = logging.getLogger(__name__)
 
 
+def spectral_filter(dispersion: tuple[float, float], samples_per_record: int) -> np.ndarray:
+    """Spectral filter for CUDAProcessorConfig: a Hann window times the dispersion phasor.
+
+    Shared by the engine and offline processing (OCTShow), so both produce the same A-scans.
+    """
+    window = np.hanning(samples_per_record)
+    phasor = dispersion_phasor(len(window), list(dispersion))
+    return window * phasor
+
+
 class VtxBaseEngine:
     def __init__(self, cfg: VtxEngineParams):
 
@@ -194,10 +204,7 @@ class VtxBaseEngine:
             self._io_out = None
 
     def get_spectral_filter(self, dispersion: tuple[float, float], samples_per_record: int) -> np.ndarray:
-        window = np.hanning(samples_per_record)
-        phasor = dispersion_phasor(len(window), list(dispersion))
-        filter = window * phasor
-        return filter
+        return spectral_filter(dispersion, samples_per_record)
 
     def update_dispersion(self, dispersion: tuple[float, float]):
         self._processor_config.spectral_filter = self.get_spectral_filter(dispersion, self._samples_per_record)

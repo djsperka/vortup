@@ -12,6 +12,7 @@ VORTUP is a PyQt5 GUI that controls the UC Davis SLO-OCT instrument. It is built
 pip install -r requirements.txt          # pulls vortex from --extra-index-url https://vortex-oct.dev/stable
 python OCTUiParams.py --create           # write default config to ~/.octui/octui.conf (seeded from ./octui.conf)
 python OCTUi.py                          # run the application (reads ~/.octui/octui.conf)
+python OCTShow.py [file.npy]             # view a saved volume (file dialog if no file given)
 ```
 
 Linting (config in `pyproject.toml`; generated `Ui_*.py` files are excluded):
@@ -24,6 +25,8 @@ ruff format .             # format code
 mypy .                    # type check (vortex/cupy/PyQt5 imports are skipped)
 pre-commit install        # run ruff on every commit
 ```
+
+`OCTShow.py` is a standalone viewer for volumes saved by OCTUi. The saved `.npy` holds raw uint16 spectra, shape `(volumes, bscans, ascans, samples, 1)`, so it reprocesses them with vortex's `CUDAProcessor`, set up as in `VtxBaseEngine` (shared `spectral_filter()`) and using the sibling `.conf`. It shows the result in the same widgets as OCTUi by wrapping the volume in a host "endpoint" (`HostVolumeEndpoint`).
 
 There is no test suite or build step. `TestPlotWidget.py`, `*_example.py`, `myqt_app.py`, `scan_explorer.py` and `Galvo.py` are standalone scripts and manual test harnesses, run directly with `python <file>`.
 
