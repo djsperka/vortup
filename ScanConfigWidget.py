@@ -1,6 +1,6 @@
 # ruff: noqa: T201 -> ignore `print` found rules
 from PyQt5.QtCore import QRegExp, pyqtSignal
-from PyQt5.QtGui import QIntValidator, QRegExpValidator
+from PyQt5.QtGui import QDoubleValidator, QIntValidator, QRegExpValidator
 from PyQt5.QtWidgets import QApplication, QGroupBox, QWidget
 from vortex import Range
 
@@ -187,7 +187,10 @@ class LineScanConfigWidget(QWidget, ScanTypeConfigWidget, Ui_LineScanConfigWidge
         self.leAperB.setValidator(QIntValidator(1, 5000))
         self.leLperV.setValidator(QIntValidator(1, 5000))
         self.leLINEextent.setValidator(QRegExpValidator(RegexForExtents))
-        self.leBscanTriggerIndex.setValidator(QIntValidator(1, 500))  # TODO This must be less than BperV
+        # ms after the start of the volume; must be less than the volume's duration (checked at Trigger+Save)
+        trigger_validator = QDoubleValidator(0.0, 1.0e6, 3)
+        trigger_validator.setNotation(QDoubleValidator.StandardNotation)
+        self.leTriggerTimeMs.setValidator(trigger_validator)
         self.leOutputLine.setValidator(QIntValidator(0, 7))
 
     def getParams(self):
@@ -204,7 +207,7 @@ class LineScanConfigWidget(QWidget, ScanTypeConfigWidget, Ui_LineScanConfigWidge
         params.line_extent = getRangeFromTextEntry(self.leLINEextent.text())
         params.angle = self.dsbAngle.value()
         params.strobe_enabled = self.gbStrobeOutput.isChecked()
-        params.strobe_bscan_index = int(self.leBscanTriggerIndex.text())
+        params.strobe_time_ms = float(self.leTriggerTimeMs.text() or 0)
         params.strobe_output_line = int(self.leOutputLine.text())
         return params
 
@@ -215,7 +218,7 @@ class LineScanConfigWidget(QWidget, ScanTypeConfigWidget, Ui_LineScanConfigWidge
         self.leLperV.setText("{0:d}".format(params.lines_per_volume))
         self.dsbAngle.setValue(params.angle)
         self.gbStrobeOutput.setChecked(params.strobe_enabled)
-        self.leBscanTriggerIndex.setText("{0:d}".format(params.strobe_bscan_index))
+        self.leTriggerTimeMs.setText("{0:g}".format(params.strobe_time_ms))
         self.leOutputLine.setText("{0:d}".format(params.strobe_output_line))
 
 

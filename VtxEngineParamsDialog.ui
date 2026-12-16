@@ -463,6 +463,42 @@
               </item>
              </layout>
             </item>
+            <item>
+             <layout class="QHBoxLayout" name="horizontalLayoutLimitVelocity" stretch="1,1">
+              <item>
+               <widget class="QLabel" name="labelLimitVelocity">
+                <property name="text">
+                 <string>max velocity (units/s)</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QLineEdit" name="lineEditGalvoVelocityLimit">
+                <property name="toolTip">
+                 <string>Galvo velocity limit (both axes, scan units/s) that vortex plans flyback and corners with</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="horizontalLayoutLimitAcceleration" stretch="1,1">
+              <item>
+               <widget class="QLabel" name="labelLimitAcceleration">
+                <property name="text">
+                 <string>max accel (units/s²)</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QLineEdit" name="lineEditGalvoAccelerationLimit">
+                <property name="toolTip">
+                 <string>Galvo acceleration limit (both axes, scan units/s²) that vortex plans flyback and corners with</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
            </layout>
           </widget>
          </item>

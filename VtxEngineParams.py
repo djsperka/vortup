@@ -33,6 +33,11 @@ class VtxEngineParams:
     galvo_fast_units_per_volt: float = 1.5
     galvo_slow_device_channel: str = "Dev1/ao0"
     galvo_fast_device_channel: str = "Dev1/ao1"
+    # Dynamics limits (both axes, in scan units) that vortex plans flyback and corners with. The
+    # defaults are vortex's own. Config files from before these settings existed are given the
+    # limits their scans were effectively run with (see OCTUiParams).
+    galvo_velocity_limit: float = 8000.0
+    galvo_acceleration_limit: float = 5.0e6
 
     # strobe stuff
     strobe_enabled: bool = True
@@ -88,6 +93,8 @@ DEFAULT_VTX_ENGINE_PARAMS = VtxEngineParams(
     galvo_fast_units_per_volt=1.5,
     galvo_slow_device_channel="Dev1/ao0",
     galvo_fast_device_channel="Dev1/ao1",
+    galvo_velocity_limit=8000.0,
+    galvo_acceleration_limit=5.0e6,
     # strobe
     strobe_enabled=True,
     strobe_clock_source="pfi12",
@@ -118,6 +125,28 @@ DEFAULT_VTX_ENGINE_PARAMS = VtxEngineParams(
     # other
     save_profiler_data=False,
 )
+
+
+# vortex's scan defaults: the rate a scan is planned for, unless told otherwise, and its limits.
+VORTEX_DEFAULT_SCAN_SAMPLES_PER_SECOND = 100000
+VORTEX_DEFAULT_VELOCITY_LIMIT = 8000.0
+VORTEX_DEFAULT_ACCELERATION_LIMIT = 5.0e6
+
+
+def apply_scan_rate(cfg, vtx: VtxEngineParams) -> None:
+    """Tell a vortex scan config (RasterScanConfig, RadialScanConfig, FreeformScanConfig, ...) the
+    engine's sample rate and the galvo dynamics limits, before the scan is initialized.
+
+    The engine outputs one scan sample per swept-source trigger, but a scan is built separately and
+    is planned for its own samples_per_second (100k by default): it must be told the engine's rate,
+    or its flyback and corners are planned for the wrong time scale.
+    """
+    cfg.samples_per_second = vtx.ssrc_triggers_per_second
+    limits = cfg.limits  # a copy: modify, then assign back
+    for limit in limits:
+        limit.velocity = vtx.galvo_velocity_limit
+        limit.acceleration = vtx.galvo_acceleration_limit
+    cfg.limits = limits
 
 
 @dataclass

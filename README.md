@@ -198,6 +198,10 @@ The galvanometers are driven by NI analog outputs. The checkbox in the *Galvo* t
 | **clock source** | NI terminal that receives the sweep trigger from the Alazar AUX I/O, used as the output sample clock. | pfi12 |
 | **SLOW axis device** | NI analog output channel (`device/channel`) for the slow axis. | Dev1/ao0 |
 | **FAST axis device** | NI analog output channel for the fast axis. | Dev1/ao1 |
+| **max velocity (units/s)** | Galvo velocity limit for both axes, in scan units per second. vortex plans the flyback between B-scans and the corners of each scan so they stay within this limit and the acceleration limit. | 32000 |
+| **max accel (units/s²)** | Galvo acceleration limit for both axes, in scan units per second². | 8e7 |
+
+Each scan is planned for the engine's **sweep/s** rate (one galvo sample per sweep), within the two limits above. Higher limits give shorter flyback and faster volumes, but the mirrors must be able to follow. Settings files from before these two settings existed get the limits their scans were effectively run with. Those are vortex's defaults (8000 units/s and 5e6 units/s²) scaled to the sweep rate: ×(sweep/s ÷ 100000) for velocity and the square of that for acceleration, which is 32000 and 8e7 at 400000 sweeps/s. Their scans therefore don't change. To calibrate the limits for your galvos, see the `galvo_tuner.py` demo in vortex.
 
 #### Strobe
 
@@ -330,7 +334,7 @@ The line scan repeats one B-scan along a single line. *Lines per V* repeats make
 | **Angle** | Rotation of the line, in degrees (-180 to 180). |
 | **Bidirectional** | Alternate direction on successive lines. |
 | **Enable scan with output trigger** | Enables the event strobe and the **Trigger+Save** button. |
-| **Trigger at bscan #** | The line (B-scan index, starting at 0) in the triggered volume where the pulse is issued. Must be less than *Lines per V*. |
+| **Trigger at (ms)** | Time of the pulse after the start of the triggered volume, in ms. The time includes the flyback between lines, so the pulse can fall during a line or during flyback. Resolution is one sweep (2.5 µs at 400000 sweeps/s). Must be less than the volume's duration. |
 | **device line#** | The digital output line (0–6) on the strobe port for the pulse. Line 7 is used by the volume strobe. |
 
 The plots are a **Cross section** (the most recent line) and an **Ascan** (averaged over the line, in dB).
@@ -342,13 +346,13 @@ The line scan can issue one strobe pulse (for example, to fire a flash) and save
 Setup:
 
 1. In the [Engine Parameters dialog](#engine-parameters-dialog), check **Strobe** and set the strobe clock source and out device.
-2. In the line scan settings, check **Enable scan with output trigger**, and set **Trigger at bscan #** and **device line#**.
+2. In the line scan settings, check **Enable scan with output trigger**, and set **Trigger at (ms)** and **device line#**.
 3. Set the data folder in *Saving Volume Data*.
 4. Start the engine with the line scan selected.
 
 Click **Trigger+Save** while the line scan is running. The app then:
 
-1. interrupts the looping line scan with a single, non-repeating volume of *Lines per V* lines. That volume has a trigger marker at the first A-scan of line *Trigger at bscan #*.
+1. interrupts the looping line scan with a single, non-repeating volume of *Lines per V* lines. That volume has a trigger marker at the sweep *Trigger at (ms)* after the volume starts. The log shows the sample, the line and whether it falls during A-scans or flyback.
 2. issues a pulse on *device line#* when that marker is reached. The pulse lasts 100 sweep periods (0.25 ms at 400000 sweeps/s).
 3. saves one volume, exactly as described in [Saving volumes](#saving-volumes).
 4. resumes normal, looping line scanning.
@@ -357,7 +361,9 @@ Notes:
 
 * The engine must be running before you click Trigger+Save.
 * The strobe settings (*Enable scan with output trigger* and *device line#*) are read when the app starts, or when settings are loaded. If you change them, stop the engine, choose **File → Save settings**, then load `~/.octui/octui.conf` with **File → Load settings from file...**. Restarting the app also works. See [Known issues](#known-issues-and-limitations).
-* If *Trigger at bscan #* is not less than *Lines per V*, a warning is logged, no pulse is issued, and the volume is still saved.
+* The time is converted to sweeps with the engine's sweep rate (*sweep/s* in the Engine Parameters dialog, `ssrc_triggers_per_second`): one sample is output per sweep, flyback included. The volume start can be checked on DO line 7 (the volume strobe), so on a scope the delay from line 7 to *device line#* should be *Trigger at (ms)*.
+* If *Trigger at (ms)* is not less than the volume's duration, a warning giving the duration is logged, no pulse is issued, and the volume is still saved.
+* Settings files from before this change give the trigger as a line number (`strobe_bscan_index`). They are converted on loading to the time at which that line starts.
 
 #### Galvo Tuning
 

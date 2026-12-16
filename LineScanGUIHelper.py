@@ -1,9 +1,7 @@
-from math import radians
 from typing import Any
 
 import matplotlib as mpl
 from PyQt5.QtWidgets import QHBoxLayout, QWidget
-from vortex import Range
 from vortex import get_console_logger as get_logger
 from vortex.engine import (
     EventStrobe,
@@ -20,10 +18,11 @@ from vortex.format import (
     StackFormatExecutorConfig,
 )
 from vortex.marker import Event, Flags
-from vortex.scan import FreeformScan, FreeformScanConfig, RasterScanConfig
+from vortex.scan import FreeformScan
 from vortex.storage import SimpleStackUInt16
 
 from ImageContrastPanel import ImageContrastPanel
+from LineScanPattern import line_scan, line_scan_timing, line_segments
 from OCTUiParams import OCTUiParams
 from ScanConfigWidget import LineScanConfigWidget
 from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
@@ -94,63 +93,55 @@ class LineScanGUIHelper(ScanGUIHelper):
 
     def getSettings(self) -> dict[str, Any]:
         settings: dict[str, Any] = {}
-        settings.update(self._cross_panel.getSettings('cross'))
+        settings.update(self._cross_panel.getSettings("cross"))
         # ascan.ylim.db: limits in dB. The old ascan.ylim key held scaled values and is ignored.
-        settings['ascan.ylim.db'] = list(self._ascan_trace_widget.get_ylim())
+        settings["ascan.ylim.db"] = list(self._ascan_trace_widget.get_ylim())
         return settings
 
     def getScan(self, doStrobe: bool = False) -> FreeformScan:
+        """The line scan. With doStrobe, one non-looping volume with a trigger Event at strobe_time_ms."""
         params = self.getParams()
-        cfg = RasterScanConfig()
-        cfg.bscans_per_volume = params.lines_per_volume
-        cfg.ascans_per_bscan = params.ascans_per_bscan
-        cfg.bscan_extent = params.line_extent
-        cfg.angle = radians(params.angle)
-        cfg.volume_extent = Range(0, 0)
-        cfg.bidirectional_segments = params.bidirectional_segments
+        segments = line_segments(params, self.flags)
 
-        # not sure what loop means here, as we are only fetching the segments.
         if doStrobe:
-            cfg.loop = False
-        else:
-            cfg.loop = True
-        cfg.flags = Flags(self.flags)
+            self._addTriggerEvent(params, segments)
 
-        # now, for grins, let's get the segments for this scan
-        segments = cfg.to_segments()
+        # the triggered volume runs once; the ordinary line scan loops
+        return line_scan(segments, loop=not doStrobe, vtx=self.octui._params.vtx)
 
-        # if strobe needed, put marker into correct segment
-        if doStrobe:
-            if params.strobe_bscan_index < 0 or params.strobe_bscan_index > (params.lines_per_volume - 1):
-                # TODO: should do this check in the edit widget, and disallow setting strobe index to an invalid value
-                self._logger.warning(
-                    "Cannot add strobe trigger at bscan index {0:d}: must be in less than lines per volume ({1:d})".format(
-                        params.strobe_bscan_index, params.lines_per_volume
-                    )
-                )
-            else:
-                e = Event()
-                e.flags = Flags(self.flags)
-                e.id = 1
-                e.sample = 0
-                segments[params.strobe_bscan_index].markers.append(e)
-
-        # now make scan
-        ffsc = FreeformScanConfig()
-        ffsc.pattern = segments
-        if doStrobe:
-            ffsc.loop = False
-        else:
-            ffsc.loop = True
-
-        scan = FreeformScan()
-        scan.initialize(ffsc)
-        return scan
+    def _addTriggerEvent(self, params: LineScanParams, segments: list) -> None:
+        """Put the trigger Event at strobe_time_ms after the start of the volume (flyback included)."""
+        # one sample is output per swept-source trigger
+        timing = line_scan_timing(params, self.octui._params.vtx)
+        sample = timing.sample_at(params.strobe_time_ms)
+        where = timing.locate(sample)
+        if where is None:
+            # TODO: should do this check in the edit widget, and disallow setting an invalid value
+            self._logger.warning(
+                "Cannot add strobe trigger at %g ms: the volume lasts %.3f ms",
+                params.strobe_time_ms,
+                timing.duration_ms,
+            )
+            return
+        k, offset = where
+        e = Event()
+        e.flags = Flags(self.flags)
+        e.id = 1
+        e.sample = offset
+        segments[k].markers.append(e)
+        self._logger.info(
+            "Strobe trigger at %g ms = sample %d (B-scan %d + %d samples, %s)",
+            params.strobe_time_ms,
+            sample,
+            k,
+            offset,
+            "during A-scans" if offset < params.ascans_per_bscan else "during flyback",
+        )
 
     def getStrobe(self):
         if self.params.strobe_enabled:
             return EventStrobe(line=self.params.strobe_output_line, flags=Flags(self.flags), duration=100)
-            #return EventStrobe(line=self.params.strobe_output_line, flags=Flags(self.flags), duration=1)
+            # return EventStrobe(line=self.params.strobe_output_line, flags=Flags(self.flags), duration=1)
         else:
             return None
 
@@ -182,8 +173,10 @@ class LineScanGUIHelper(ScanGUIHelper):
 
         # endpoint for display of ascans
         vshape = (self.params.lines_per_volume, self.params.ascans_per_bscan, samples_to_save)
-        self._logger.info('Create StackDeviceTensorEndpointInt8 with shape {0:s}'.format(str(vshape)))
-        ascan_endpoint = self._createAscanEndpoint(sfe, vshape, octuiparams.vtx, get_logger('line-ascan-endpoint-plot', self.log_level))
+        self._logger.info("Create StackDeviceTensorEndpointInt8 with shape {0:s}".format(str(vshape)))
+        ascan_endpoint = self._createAscanEndpoint(
+            sfe, vshape, octuiparams.vtx, get_logger("line-ascan-endpoint-plot", self.log_level)
+        )
 
         sfec_spectra = StackFormatExecutorConfig()
         sfe_spectra = StackFormatExecutor()
@@ -199,7 +192,9 @@ class LineScanGUIHelper(ScanGUIHelper):
         sfec = StackFormatExecutorConfig()
         sfe = StackFormatExecutor()
         sfe.initialize(sfec)
-        storage_endpoint = SpectraStackEndpoint(sfe, spectra_storage, log=get_logger("line-spectra-endpoint", self.log_level))
+        storage_endpoint = SpectraStackEndpoint(
+            sfe, spectra_storage, log=get_logger("line-spectra-endpoint", self.log_level)
+        )
 
         self._components = ScanGUIHelperComponents(
             format_planner=format_planner,

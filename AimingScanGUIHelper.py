@@ -27,6 +27,7 @@ from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
 from ScanParams import AimingScanParams
 from TraceWidget import TraceWidget
 from ucdplots.display import CrossSectionImageWidget
+from VtxEngineParams import apply_scan_rate
 
 
 class AimingScanGUIHelper(ScanGUIHelper):
@@ -88,6 +89,7 @@ class AimingScanGUIHelper(ScanGUIHelper):
         cfg.flags = Flags(self.flags)
         cfg.angle = radians(params.angle)
         cfg.set_aiming()
+        apply_scan_rate(cfg, self.octui._params.vtx)
         scan = RadialScan()
         scan.initialize(cfg)
         return scan

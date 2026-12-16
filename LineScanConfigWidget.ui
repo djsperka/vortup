@@ -149,15 +149,18 @@
         <item row="0" column="0">
          <widget class="QLabel" name="label_5">
           <property name="text">
-           <string>Trigger at bscan #</string>
+           <string>Trigger at (ms)</string>
           </property>
          </widget>
         </item>
         <item row="0" column="1">
-         <widget class="QLineEdit" name="leBscanTriggerIndex">
+         <widget class="QLineEdit" name="leTriggerTimeMs">
+          <property name="toolTip">
+           <string>Time of the trigger pulse after the start of the triggered volume, in ms (flyback included)</string>
+          </property>
           <property name="maximumSize">
            <size>
-            <width>40</width>
+            <width>60</width>
             <height>16777215</height>
            </size>
           </property>

@@ -8,8 +8,15 @@ from typing import Any
 
 from vortex import Range
 
+from LineScanPattern import line_scan_timing
 from ScanParams import AimingScanParams, GalvoTuningScanParams, LineScanParams, RasterScanParams, ScanParams
-from VtxEngineParams import AcquisitionType, VtxEngineParams
+from VtxEngineParams import (
+    VORTEX_DEFAULT_ACCELERATION_LIMIT,
+    VORTEX_DEFAULT_SCAN_SAMPLES_PER_SECOND,
+    VORTEX_DEFAULT_VELOCITY_LIMIT,
+    AcquisitionType,
+    VtxEngineParams,
+)
 
 local_logger = logging.getLogger("OCTUiParams")
 
@@ -70,6 +77,46 @@ class _octui_encoder(json.JSONEncoder):
         return super().default(o)
 
 
+def _add_legacy_galvo_limits(vtx: dict) -> None:
+    """Give a config file from before the galvo limit settings the limits its scans were run with.
+
+    Scans used to be planned for vortex's default 100k samples/s and default limits, but played at
+    ssrc_triggers_per_second. Running r = rate / 100k times faster scales velocity by r and
+    acceleration by r^2, so these limits, with the scan told the true rate, give the same waveforms.
+    """
+    if "galvo_velocity_limit" in vtx and "galvo_acceleration_limit" in vtx:
+        return
+    r = (
+        vtx.get("ssrc_triggers_per_second", VORTEX_DEFAULT_SCAN_SAMPLES_PER_SECOND)
+        / VORTEX_DEFAULT_SCAN_SAMPLES_PER_SECOND
+    )
+    vtx.setdefault("galvo_velocity_limit", VORTEX_DEFAULT_VELOCITY_LIMIT * r)
+    vtx.setdefault("galvo_acceleration_limit", VORTEX_DEFAULT_ACCELERATION_LIMIT * r * r)
+    local_logger.info(
+        "No galvo limits in the config: using %g units/s and %g units/s^2, as the scans were effectively run with",
+        vtx["galvo_velocity_limit"],
+        vtx["galvo_acceleration_limit"],
+    )
+
+
+def _convert_legacy_line_triggers(scn: ScanParams, vtx: VtxEngineParams) -> None:
+    """Convert a line scan's old trigger B-scan index to the time (ms) at which that B-scan starts."""
+    for name, p in scn.scans.items():
+        index = getattr(p, "_legacy_strobe_bscan_index", None)
+        if not isinstance(p, LineScanParams) or index is None:
+            continue
+        del p._legacy_strobe_bscan_index  # type: ignore[attr-defined]
+        timing = line_scan_timing(p, vtx)
+        if 0 <= index < len(timing.segment_starts):
+            p.strobe_time_ms = timing.time_ms_at(timing.segment_starts[index])
+        local_logger.info(
+            "Line scan '%s': trigger at B-scan %d converted to %g ms after the start of the volume",
+            name,
+            index,
+            p.strobe_time_ms,
+        )
+
+
 class _octui_decoder(json.JSONDecoder):
     def __init__(self):
         json.JSONDecoder.__init__(self, object_hook=_octui_decoder.from_dict)
@@ -83,8 +130,10 @@ class _octui_decoder(json.JSONDecoder):
             # This should be the VtxEngineParams object itself.
             d["acquisition_type"] = AcquisitionType(d["acquisition_type"])
         elif {"vtx", "scn"}.issubset(d.keys()):
+            _add_legacy_galvo_limits(d["vtx"])
             d["vtx"] = VtxEngineParams(**d["vtx"])
             d["scn"] = ScanParams(**d["scn"])
+            _convert_legacy_line_triggers(d["scn"], d["vtx"])
             # if no settings, create a new one.
             if "settings" not in d:
                 d["settings"] = {}
@@ -117,7 +166,7 @@ class _octui_decoder(json.JSONDecoder):
         elif {"ascans_per_bscan", "bidirectional_segments", "line_extent", "lines_per_volume", "angle"}.issubset(
             d.keys()
         ):
-            return LineScanParams(
+            lp = LineScanParams(
                 ascans_per_bscan=d["ascans_per_bscan"],
                 bidirectional_segments=d["bidirectional_segments"],
                 line_extent=d["line_extent"],
@@ -125,8 +174,13 @@ class _octui_decoder(json.JSONDecoder):
                 angle=d["angle"],
                 strobe_enabled=d["strobe_enabled"],
                 strobe_output_line=d["strobe_output_line"],
-                strobe_bscan_index=d["strobe_bscan_index"],
+                strobe_time_ms=d.get("strobe_time_ms", 0.0),
             )
+            if "strobe_time_ms" not in d and "strobe_bscan_index" in d:
+                # older files give the trigger as a B-scan index. It is converted to a time once the
+                # engine's trigger rate is known (_convert_legacy_line_triggers).
+                lp._legacy_strobe_bscan_index = d["strobe_bscan_index"]  # type: ignore[attr-defined]
+            return lp
         elif {"ascans_per_bscan", "tuning_extent", "lines_per_volume"}.issubset(d.keys()):
             return GalvoTuningScanParams(
                 ascans_per_bscan=d["ascans_per_bscan"],

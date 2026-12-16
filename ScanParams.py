@@ -31,7 +31,8 @@ class LineScanParams:
     angle: float = 0.0
     strobe_enabled: bool = False
     strobe_output_line: int = 0
-    strobe_bscan_index: int = 0
+    # time of the Trigger+Save pulse after the start of the volume, in ms (flyback included)
+    strobe_time_ms: float = 0.0
 
 
 @dataclass

@@ -27,6 +27,7 @@ from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
 from ScanParams import GalvoTuningScanParams
 from TraceWidget import BidirectionalProfileTrace, TraceWidget
 from ucdplots.display import CrossSectionImageWidget
+from VtxEngineParams import apply_scan_rate
 
 
 class GalvoTuningScanGUIHelper(ScanGUIHelper):
@@ -98,6 +99,7 @@ class GalvoTuningScanGUIHelper(ScanGUIHelper):
         cfg.bidirectional_segments = True
         cfg.loop = True
         cfg.flags = Flags(self.flags)
+        apply_scan_rate(cfg, self.octui._params.vtx)
         scan = RasterScan()
         scan.initialize(cfg)
         return scan

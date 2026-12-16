@@ -33,6 +33,12 @@ class VtxEngineParamsDialog(QDialog, Ui_VtxEngineParamsDialog):
         v = QDoubleValidator()
         v.setNotation(QDoubleValidator.Notation.ScientificNotation)
         self.lineEditGalvoDelay.setValidator(v)
+        v = QDoubleValidator(0.0, 1.0e12, 6)
+        v.setNotation(QDoubleValidator.Notation.ScientificNotation)
+        self.lineEditGalvoVelocityLimit.setValidator(v)
+        v = QDoubleValidator(0.0, 1.0e15, 6)
+        v.setNotation(QDoubleValidator.Notation.ScientificNotation)
+        self.lineEditGalvoAccelerationLimit.setValidator(v)
 
         # plain double validators
         v = QDoubleValidator(-10, 10, 3)
@@ -96,6 +102,8 @@ class VtxEngineParamsDialog(QDialog, Ui_VtxEngineParamsDialog):
         self.leLaserPort.setText(str(cfg.laser_port))
 
         self.lineEditGalvoDelay.setText(str(cfg.galvo_delay))
+        self.lineEditGalvoVelocityLimit.setText("{0:g}".format(cfg.galvo_velocity_limit))
+        self.lineEditGalvoAccelerationLimit.setText("{0:g}".format(cfg.galvo_acceleration_limit))
         self.lineEditGalvoSLOWmin.setText(str(cfg.galvo_slow_voltage_range.min))
         self.lineEditGalvoSLOWmax.setText(str(cfg.galvo_slow_voltage_range.max))
         self.lineEditGalvoFASTmin.setText(str(cfg.galvo_fast_voltage_range.min))
@@ -147,6 +155,8 @@ class VtxEngineParamsDialog(QDialog, Ui_VtxEngineParamsDialog):
         s.laser_port = self.leLaserPort.text()
 
         s.galvo_delay = float(self.lineEditGalvoDelay.text())
+        s.galvo_velocity_limit = float(self.lineEditGalvoVelocityLimit.text())
+        s.galvo_acceleration_limit = float(self.lineEditGalvoAccelerationLimit.text())
         s.galvo_slow_voltage_range = Range(
             float(self.lineEditGalvoSLOWmin.text()), float(self.lineEditGalvoSLOWmax.text())
         )
