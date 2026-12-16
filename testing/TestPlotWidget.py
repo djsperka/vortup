@@ -20,7 +20,7 @@ from qtpy.QtGui import (
     QTransform,
 )
 from qtpy.QtWidgets import QApplication, QMainWindow
-from vortex_tools.ui.display import BackendImageWidget
+from ucdplots.display import BackendImageWidget
 
 
 class PlotCmdStates(Enum):

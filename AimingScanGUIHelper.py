@@ -19,7 +19,6 @@ from vortex.format import (
 from vortex.marker import Flags
 from vortex.scan import RadialScan, RadialScanConfig
 from vortex.storage import SimpleStackUInt16
-from vortex_tools.ui.display import CrossSectionImageWidget
 
 from ImageContrastPanel import ImageContrastPanel
 from OCTUiParams import OCTUiParams
@@ -27,6 +26,7 @@ from ScanConfigWidget import AimingScanConfigWidget
 from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
 from ScanParams import AimingScanParams
 from TraceWidget import TraceWidget
+from ucdplots.display import CrossSectionImageWidget
 
 
 class AimingScanGUIHelper(ScanGUIHelper):

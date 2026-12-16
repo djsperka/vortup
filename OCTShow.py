@@ -43,12 +43,12 @@ from PyQt5.QtWidgets import (
 )
 from vortex import get_console_logger
 from vortex.process import CUDAProcessor, CUDAProcessorConfig
-from vortex_tools.ui.backend.ucdqt import PlotCmdStates
-from vortex_tools.ui.display import CrossSectionImageWidget, RasterEnFaceWidget
-from vortex_tools.ui.keyhelp import KeyHelp
 
 from ImageContrastPanel import ImageContrastPanel
 from OCTUiParams import OCTUiParams, default_config_path
+from ucdplots.display import CrossSectionImageWidget, RasterEnFaceWidget
+from ucdplots.imagewidget import PlotCmdStates
+from ucdplots.keyhelp import KeyHelp
 from VtxBaseEngine import spectral_filter
 from VtxEngineParams import VtxEngineParams
 

@@ -123,13 +123,7 @@ cd vortup
 pip install -r requirements.txt
 ```
 
-`requirements.txt` installs vortex from the vortex package index (`https://vortex-oct.dev/stable`).
-
-The plots come from a fork of `vortex-tools` (gitlab.com/djsperka/vortex-tools). The [plot key commands](#plot-key-commands) described below depend on that fork. `requirements.txt` installs the released `vortex_oct_tools` package. Replace it with the fork afterwards:
-
-```
-pip install -e <path-to>/vortex-tools
-```
+`requirements.txt` installs vortex and the released `vortex_oct_tools` package from the vortex package index (`https://vortex-oct.dev/stable`). The image widgets and [plot key commands](#plot-key-commands) are in VORTUP's own `ucdplots` package, which builds on `vortex_oct_tools`, so no other install is needed.
 
 ### Initial configuration file
 
@@ -444,7 +438,7 @@ The y limits are saved with the settings when you close the app.
 
 #### 2D images (en face and cross-section)
 
-These keys are provided by `UCDNumpyImageWidget` in the vortex-tools fork, except **H** and the histogram strip, which come from VORTUP's `ImageContrastPanel`.
+These keys are provided by `UCDNumpyImageWidget` (in `ucdplots`), except **H** and the histogram strip, which come from VORTUP's `ImageContrastPanel`.
 
 Contrast:
 

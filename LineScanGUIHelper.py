@@ -21,7 +21,6 @@ from vortex.format import (
 from vortex.marker import Event, Flags
 from vortex.scan import FreeformScan, FreeformScanConfig, RasterScanConfig
 from vortex.storage import SimpleStackUInt16
-from vortex_tools.ui.display import CrossSectionImageWidget
 
 from ImageContrastPanel import ImageContrastPanel
 from OCTUiParams import OCTUiParams
@@ -29,6 +28,7 @@ from ScanConfigWidget import LineScanConfigWidget
 from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
 from ScanParams import LineScanParams
 from TraceWidget import TraceWidget
+from ucdplots.display import CrossSectionImageWidget
 
 
 class LineScanGUIHelper(ScanGUIHelper):

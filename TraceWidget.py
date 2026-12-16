@@ -9,7 +9,8 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QKeyEvent, QPaintEvent
-from vortex_tools.ui.keyhelp import KeyHelp, KeyHelpMixin
+
+from ucdplots.keyhelp import KeyHelp, KeyHelpMixin
 
 _logger = logging.getLogger(__name__)
 

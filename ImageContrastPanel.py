@@ -25,8 +25,9 @@ import pyqtgraph as pg
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QKeyEvent
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
-from vortex_tools.ui.backend.ucdqt import image_histogram
-from vortex_tools.ui.keyhelp import KeyHelp
+
+from ucdplots.imagewidget import image_histogram
+from ucdplots.keyhelp import KeyHelp
 
 _HISTOGRAM_WIDTH = 140
 _REFRESH_MS = 200

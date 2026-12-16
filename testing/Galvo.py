@@ -31,7 +31,7 @@ from vortex.format import (
     StackFormatExecutorConfig,
 )
 from vortex.scan import RasterScan, RasterScanConfig
-from vortex_tools.ui.display import RasterEnFaceWidget
+from ucdplots.display import RasterEnFaceWidget
 
 from VtxBaseEngine import VtxBaseEngine
 from VtxEngineParams import DEFAULT_VTX_ENGINE_PARAMS, VtxEngineParams

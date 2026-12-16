@@ -20,7 +20,6 @@ from vortex.format import (
 from vortex.marker import Flags
 from vortex.scan import RasterScan, RasterScanConfig
 from vortex.storage import SimpleStackUInt16
-from vortex_tools.ui.display import CrossSectionImageWidget, RasterEnFaceWidget
 
 from ImageContrastPanel import ImageContrastPanel
 from MultiPlotSelectWidget import MPSW
@@ -29,6 +28,7 @@ from ScanConfigWidget import RasterScanConfigWidget
 from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
 from ScanParams import RasterScanParams
 from TraceWidget import TraceWidget
+from ucdplots.display import CrossSectionImageWidget, RasterEnFaceWidget
 
 
 class RasterScanGUIHelper(ScanGUIHelper):

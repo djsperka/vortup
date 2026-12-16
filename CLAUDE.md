@@ -28,7 +28,7 @@ pre-commit install        # run ruff on every commit
 
 `OCTShow.py` is a standalone viewer for volumes saved by OCTUi. The saved `.npy` holds raw uint16 spectra, shape `(volumes, bscans, ascans, samples, 1)`, so it reprocesses them with vortex's `CUDAProcessor`, set up as in `VtxBaseEngine` (shared `spectral_filter()`) and using the sibling `.conf`. It shows the result in the same widgets as OCTUi by wrapping the volume in a host "endpoint" (`HostVolumeEndpoint`).
 
-**Depth slab**: S on a cross-section, then two clicks, chooses a depth slab, i.e. rows of the A-scan. The fork's `UCDNumpyImageWidget` stores it in data rows (`slab`) and emits `new_slice(r0, r1)`. Home emits `slice_cleared`. The helpers apply the slab to the en face (`section`) and to the A-scan plot (`TraceWidget.set_samples`), but not to the raw spectra plot, which is in k-space.
+**Depth slab**: S on a cross-section, then two clicks, chooses a depth slab, i.e. rows of the A-scan. `UCDNumpyImageWidget` (`ucdplots/imagewidget.py`) stores it in data rows (`slab`) and emits `new_slice(r0, r1)`. Home emits `slice_cleared`. The helpers apply the slab to the en face (`section`) and to the A-scan plot (`TraceWidget.set_samples`), but not to the raw spectra plot, which is in k-space.
 
 There is no test suite or build step. `TestPlotWidget.py`, `*_example.py`, `myqt_app.py`, `scan_explorer.py` and `Galvo.py` are standalone scripts and manual test harnesses, run directly with `python <file>`.
 
@@ -44,15 +44,16 @@ pyuic5 Foo.ui -o Ui_Foo.py
 
 The hand-written widget class (`Foo.py`) inherits from both the Qt base class and `Ui_Foo`, then calls `self.setupUi(self)`.
 
-## vortex-tools dependency
+## vortex-tools dependency and `ucdplots`
 
-`vortex_tools` (the display widgets `RasterEnFaceWidget`, `CrossSectionImageWidget`, and the scan plotting helpers) comes from a local fork at `C:\work\pkgs\vortex-tools` (origin gitlab.com/djsperka/vortex-tools, upstream gitlab.com/vortex-oct/vortex-tools). The fork is installed in the `vor2x-3.12` conda env as an editable install of the `vortex_oct_tools` package, so `import vortex_tools` resolves to `C:\work\pkgs\vortex-tools\src\vortex_tools` and edits there take effect without reinstalling. To restore the editable install:
+vortup uses the official `vortex_oct_tools==0.4.0` package (pinned in `requirements.txt`, imported as `vortex_tools`). From it, vortup uses only `vortex_tools.ui.backend.base.BaseImageWidget`, plus `vortex_tools.scan` in `testing/scan_explorer.py`.
 
-```bash
-pip install -e C:\work\pkgs\vortex-tools
-```
+The image widgets live in vortup's own `ucdplots/` package. It was moved in from the UC Davis fork of vortex-tools (`C:\work\pkgs\vortex-tools`, gitlab.com/djsperka/vortex-tools, commit c4050e4), so the fork is no longer needed:
+- `ucdplots/imagewidget.py`: `UCDNumpyImageWidget` (contrast keys, percentile auto-contrast, depth slab), `PlotCmdStates`, `image_histogram`. It subclasses upstream's `BaseImageWidget`.
+- `ucdplots/keyhelp.py`: `KeyHelp`, `KeyHelpMixin` (the `?`/F1 overlay and status-bar summary).
+- `ucdplots/display.py`: `RasterEnFaceWidget`, `CrossSectionImageWidget` and the other endpoint widgets, always based on `UCDNumpyImageWidget`. Upstream's `display.py` picks its base class at import time, so it can't be reused. The raster en face also draws the scan's leading edge.
 
-`pip install -r requirements.txt` pins `vortex_oct_tools==0.4.0` from the package index and will replace the editable install, so reinstall the fork afterwards. The repo's `vortex_tools.pth` (`C:/work/src`) is stale and is not used. The fork has diverged from upstream (for example, `UCDNumpyImageWidget` and the qt-only backend), so imports such as `vortex_tools.ui.backend.ucdqt` (used in `myqt_app.py`) may exist only in the fork. Changes to plotting widgets often belong in that repo.
+Import these from `ucdplots`, never from `vortex_tools.ui.display`/`keyhelp`/`backend.ucdqt`. Changes to the plot widgets go in `ucdplots/`. vortex-tools is BSD-3-Clause, and `ucdplots/LICENSE` must stay with the code.
 
 ## Architecture
 

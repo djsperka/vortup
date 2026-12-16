@@ -9,7 +9,8 @@ from qtpy.QtCore import QEvent, QPoint, QPointF, Signal
 from qtpy.QtCore import Qt as qt
 from qtpy.QtGui import QColor, QCursor, QEnterEvent, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen, QTransform
 from qtpy.QtWidgets import QApplication, QMainWindow
-from vortex_tools.ui.display import CrossSectionImageWidget
+
+from ucdplots.display import CrossSectionImageWidget
 
 _logger = logging.getLogger(__name__)
 
