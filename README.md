@@ -315,7 +315,7 @@ The line scan repeats one B-scan along a single line. *Lines per V* repeats make
 | **Line extent** | Extent of the line. |
 | **A per B** | A-scans per line. |
 | **Lines per V** | Number of repeats of the line in one volume. |
-| **Angle** | Rotation of the line. (See [Known issues](#known-issues-and-limitations).) |
+| **Angle** | Rotation of the line, in degrees. |
 | **Bidirectional** | Alternate direction on successive lines. |
 | **Enable scan with output trigger** | Enables the event strobe and the **Trigger+Save** button. |
 | **Trigger at bscan #** | The line (B-scan index, starting at 0) in the triggered volume where the pulse is issued. Must be less than *Lines per V*. |
@@ -487,7 +487,6 @@ The contrast settings (range, auto-contrast, percentiles and histogram visibilit
 
 * **Some scan settings are only read at app startup.** The engine's buffers are sized from the scan settings in place when the app started, and the line scan's strobe settings are read at that time too. After changing *A per B*, *B per Vol*/*B per V*, *Lines per V*, or the line scan's *Enable scan with output trigger* or *device line#*, stop the engine, save the settings (**File → Save settings**), and reload them (**File → Load settings from file...**, choosing `~/.octui/octui.conf`). Restarting the app also works.
 * **Trigger+Save before the engine starts** causes an error. Start the engine first.
-* **Line scan angle** is interpreted in radians, not degrees (Raster and Aiming use degrees).
 * **Angle** fields accept only 0 to 99.99. Negative angles can't be entered.
 * **Save Fixed N**: the count of saved volumes and the closing of the file have not been fully verified on the instrument (issue 57). Check saved files with `np.load`.
 * **Internal trigger clock** acquisition has not been tested.

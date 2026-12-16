@@ -1,3 +1,4 @@
+from math import radians
 from typing import Any
 
 import matplotlib as mpl
@@ -104,7 +105,7 @@ class LineScanGUIHelper(ScanGUIHelper):
         cfg.bscans_per_volume = params.lines_per_volume
         cfg.ascans_per_bscan = params.ascans_per_bscan
         cfg.bscan_extent = params.line_extent
-        cfg.angle = params.angle
+        cfg.angle = radians(params.angle)
         cfg.volume_extent = Range(0, 0)
         cfg.bidirectional_segments = params.bidirectional_segments
 
