@@ -61,6 +61,8 @@ class Ui_RasterScanConfigWidget(object):
         self.gridLayout.addWidget(self.label_6, 5, 0, 1, 1)
         self.dsbAngle = QtWidgets.QDoubleSpinBox(RasterScanConfigWidget)
         self.dsbAngle.setButtonSymbols(QtWidgets.QAbstractSpinBox.NoButtons)
+        self.dsbAngle.setMinimum(-180.0)
+        self.dsbAngle.setMaximum(180.0)
         self.dsbAngle.setObjectName("dsbAngle")
         self.gridLayout.addWidget(self.dsbAngle, 5, 1, 1, 2)
 
