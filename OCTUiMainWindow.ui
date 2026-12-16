@@ -135,8 +135,51 @@
      <height>21</height>
     </rect>
    </property>
+   <widget class="QMenu" name="menuFile">
+    <property name="title">
+     <string>&amp;File</string>
+    </property>
+    <addaction name="actionSaveSettings"/>
+    <addaction name="actionSaveSettingsAs"/>
+    <addaction name="separator"/>
+    <addaction name="actionLoadSettings"/>
+   </widget>
+   <addaction name="menuFile"/>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
+  <action name="actionSaveSettings">
+   <property name="text">
+    <string>&amp;Save settings</string>
+   </property>
+   <property name="toolTip">
+    <string>Save current settings to ~/.octui/octui.conf</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+S</string>
+   </property>
+  </action>
+  <action name="actionSaveSettingsAs">
+   <property name="text">
+    <string>Save settings &amp;as...</string>
+   </property>
+   <property name="toolTip">
+    <string>Save current settings to a file of your choice</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+Shift+S</string>
+   </property>
+  </action>
+  <action name="actionLoadSettings">
+   <property name="text">
+    <string>&amp;Load settings from file...</string>
+   </property>
+   <property name="toolTip">
+    <string>Load settings from a config file</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+O</string>
+   </property>
+  </action>
  </widget>
  <customwidgets>
   <customwidget>

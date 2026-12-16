@@ -250,6 +250,10 @@ class OCTUiParams:
     def isdirty(self):
         return self._isdirty
 
+    def mark_dirty(self):
+        """Mark the params as changed, e.g. when they no longer match the file at self.path."""
+        self._isdirty = True
+
     def save(self, config_file=""):
 
         # Save to the given filename.
@@ -272,6 +276,10 @@ class OCTUiParams:
         with use_this_path.open(mode="w", encoding="utf-8") as f:
             params = UiParams(self._vtx, self._scn, self._settings, self._data_root)
             json.dump(params, f, indent=2, cls=_octui_encoder)
+
+        # The params now match their own file. Saving elsewhere (save as, volume .conf) does not change that.
+        if use_this_path == self.__cfgpath:
+            self._isdirty = False
 
 
 if __name__ == "__main__":

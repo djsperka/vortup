@@ -13,6 +13,7 @@ VORTUP controls the UC Davis SLO-OCT instrument: it acquires, processes, display
   * [Dispersion](#dispersion)
 * [Operation](#operation)
   * [Starting and stopping](#starting-and-stopping)
+  * [Save and Load settings](#save-and-load-settings)
   * [Scan types](#scan-types)
   * [Saving volumes](#saving-volumes)
   * [Plot key commands](#plot-key-commands)
@@ -36,6 +37,7 @@ There are four scan types: **Raster** (volume imaging), **Aiming** (two orthogon
 
 The main window contains:
 
+* **File menu**: save the current settings, or load settings from a file. See [Save and Load settings](#save-and-load-settings).
 * **Scan Configuration**: a *Scan type* selector and the parameters for the selected scan.
 * **Engine Configuration**: opens the [Engine Parameters dialog](#engine-parameters-dialog).
 * **Start** / **Stop**: start and stop the OCT engine.
@@ -143,7 +145,7 @@ Then start the application:
 python OCTUi.py
 ```
 
-When you close the main window, the app asks whether to save any changed settings (engine parameters, scan parameters, dispersion, data folder, and plot ranges) back to `~/.octui/octui.conf`.
+When you close the main window, the app asks whether to save any changed settings (engine parameters, scan parameters, dispersion, data folder, and plot ranges) back to `~/.octui/octui.conf`. You can also save or load settings at any time from the **File** menu (see [Save and Load settings](#save-and-load-settings)).
 
 
 ## Settings
@@ -250,6 +252,26 @@ Choosing a different *Scan type* while the engine is running switches to that sc
 
 **Extents** are entered as `min,max` (e.g. `-1.3,0.7`), or as a single value `v`, which means `-v,v`. They are in scan units, which are converted to galvo volts with the *units/V* settings.
 
+### Save and Load settings
+
+The **File** menu saves the current settings or loads a saved set. The settings are the engine parameters, the parameters of every scan type and the selected scan type, the dispersion, the data folder, and the plot settings (y limits and contrast).
+
+| Menu item | Shortcut | Action |
+|---|---|---|
+| **Save settings** | Ctrl+S | Save the current settings to `~/.octui/octui.conf`, overwriting it. These are the settings used the next time the app starts. |
+| **Save settings as...** | Ctrl+Shift+S | Save the current settings to a file you choose. The dialog opens in `~/.octui`, with the name `octui-saved-YYYY-MM-DD-hhmm.conf` (the current date and time) filled in. You can edit the name or choose another folder before saving. `octui.conf` is not changed. |
+| **Load settings from file...** | Ctrl+O | Choose a settings file (the dialog opens in `~/.octui`) and replace the current settings with it. |
+
+Loading settings:
+
+* Is only available while the engine is stopped. The menu item is disabled while it runs.
+* If the current settings have unsaved changes, the app first asks whether to save them to `octui.conf` (**Save**), drop them (**Discard**), or not load (**Cancel**).
+* Updates the main window from the file: the scan types and their parameters, the selected scan type, the dispersion and the data folder. The log level takes effect at once. The plot settings take effect at the next **Start**. The plots from the previous run are cleared.
+* Does not change the file that **Save settings** writes. It is still `octui.conf`. The loaded settings count as unsaved changes, so when you close the app it asks whether to save them to `octui.conf`.
+* If the file can't be read as a settings file, shows an error and leaves the current settings unchanged.
+
+Any `.conf` file in this format can be loaded, including the `.conf` files written next to saved volumes (see [Saving volumes](#saving-volumes)). This restores the settings used for a recording.
+
 ### Scan types
 
 #### Raster
@@ -328,7 +350,7 @@ Click **Trigger+Save** while the line scan is running. The app then:
 Notes:
 
 * The engine must be running before you click Trigger+Save.
-* The strobe settings (*Enable scan with output trigger* and *device line#*) are read when the app starts. If you change them, close the app, save the settings, and restart it. See [Known issues](#known-issues-and-limitations).
+* The strobe settings (*Enable scan with output trigger* and *device line#*) are read when the app starts, or when settings are loaded. If you change them, stop the engine, choose **File → Save settings**, then load `~/.octui/octui.conf` with **File → Load settings from file...**. Restarting the app also works. See [Known issues](#known-issues-and-limitations).
 * If *Trigger at bscan #* is not less than *Lines per V*, a warning is logged, no pulse is issued, and the volume is still saved.
 
 #### Galvo Tuning
@@ -469,7 +491,7 @@ The contrast settings (range, auto-contrast, percentiles and histogram visibilit
 
 ## Known issues and limitations
 
-* **Some scan settings are only read at app startup.** The engine's buffers are sized from the scan settings in place when the app started, and the line scan's strobe settings are read at that time too. After changing *A per B*, *B per Vol*/*B per V*, *Lines per V*, or the line scan's *Enable scan with output trigger* or *device line#*, close the app (saving the settings) and restart it.
+* **Some scan settings are only read at app startup.** The engine's buffers are sized from the scan settings in place when the app started, and the line scan's strobe settings are read at that time too. After changing *A per B*, *B per Vol*/*B per V*, *Lines per V*, or the line scan's *Enable scan with output trigger* or *device line#*, stop the engine, save the settings (**File → Save settings**), and reload them (**File → Load settings from file...**, choosing `~/.octui/octui.conf`). Restarting the app also works.
 * **Trigger+Save before the engine starts** causes an error. Start the engine first.
 * **Line scan angle** is interpreted in radians, not degrees (Raster and Aiming use degrees).
 * **Angle** fields accept only 0 to 99.99. Negative angles can't be entered.

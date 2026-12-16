@@ -10,14 +10,14 @@ import cupy  # noqa: F401  (kept deliberately: load CUDA/cupy before the engine 
 import matplotlib as mpl
 from git import Repo
 from PyQt5.QtCore import QDateTime, QObject, Qt, QTimer, pyqtSignal
-from PyQt5.QtWidgets import QApplication, QLabel, QMessageBox
+from PyQt5.QtWidgets import QApplication, QFileDialog, QLabel, QMessageBox
 from serial import SerialException
 from vortex.engine import Engine
 from vortex.storage import SimpleStackConfig, SimpleStackHeader
 
 from LaserSource import LaserNotOnError, LaserSource
 from OCTUiMainWindow import OCTUiMainWindow
-from OCTUiParams import OCTUiParams
+from OCTUiParams import OCTUiParams, default_config_path
 from ScanGUIHelper import ScanGUIHelper
 from scanGUIHelperFactory import scanGUIHelperFactory
 from VtupUtilities import python_log_level
@@ -55,8 +55,7 @@ class OCTUi(QObject):
         version = importlib.metadata.version("vortex-oct.cuda12x")
         self._logger.info("Using vortex %s", version)
 
-        # load config file - default file only!
-        # TODO - make it configurable, or be able to load a diff't config.
+        # load the default config file. Other config files can be loaded from the File menu.
         self._params = OCTUiParams()
         self._applyLogLevel()
 
@@ -72,24 +71,8 @@ class OCTUi(QObject):
         # remove this now. By default the stacked widget comes with a single page.
         self._octDialog.stackedWidgetDummy.removeWidget(self._octDialog.stackedWidgetDummyPage1)
 
-        # Create and initialize GUI Helpers
-        for number, (name, cfg) in enumerate(self._params.scn.scans.items()):
-            flag = 1 << number
-            self._logger.info("Found scan config {0:s},{1:x}".format(name, flag))
-            # are there settings for this scan config?
-            if name in self._params.settings:
-                s = self._params.settings[name]
-                self._logger.debug("Found settings: {0:s}".format(dumps(s)))
-            else:
-                s = {}
-
-            self._guihelpers.append(scanGUIHelperFactory(name, flag, cfg, s, self))
-            self._octDialog.widgetScanConfig.addScanType(name, self._guihelpers[-1].edit_widget)
-
-        self._octDialog.widgetScanConfig.setCurrentIndex(self._params.scn.current_index)
-
-        # must initialize dispersion widget. Scan config widgets are initialized on creation
-        self._octDialog.widgetDispersion.setDispersion(self._params.vtx.dispersion)
+        # Create GUI helpers and initialize widgets from the params
+        self._buildFromParams()
 
         # connections.
         self._octDialog.widgetDispersion.valueChanged.connect(self.dispersionChanged)
@@ -97,11 +80,10 @@ class OCTUi(QObject):
         self._octDialog.gbSaveVolumes.saveNVolumes.connect(self.saveNVolumes)
         self._octDialog.gbSaveVolumes.saveContVolumes.connect(self.saveContVolumes)
         self._octDialog.gbSaveVolumes.enableSaving(False)
-        # restore the data folder. If it no longer exists the group box keeps its default for
-        # this run, but the saved value is left alone so the config isn't changed silently.
-        if self._params.data_root:
-            self._octDialog.gbSaveVolumes.setDataRoot(self._params.data_root)
         self._octDialog.gbSaveVolumes.dataRootChanged.connect(self.dataRootChanged)
+        self._octDialog.actionSaveSettings.triggered.connect(self.saveSettings)
+        self._octDialog.actionSaveSettingsAs.triggered.connect(self.saveSettingsAs)
+        self._octDialog.actionLoadSettings.triggered.connect(self.loadSettings)
         self._octDialog.dialogClosing.connect(self.dialogClosing)
         self._octDialog.pbEtc.clicked.connect(self.etcClicked)
         self._octDialog.pbStart.clicked.connect(self.startClicked)
@@ -136,10 +118,143 @@ class OCTUi(QObject):
         self._params.data_root = folder
         self._logger.info("Data folder set to {0:s}".format(folder))
 
-    def dialogClosing(self):
-        self.stopClicked()
+    def _buildFromParams(self):
+        """Create the scan GUI helpers and initialize the widgets from self._params.
+
+        Called at startup, and after loading settings from a file (when the old helpers and their
+        widgets have been removed).
+        """
+        # Adding the first scan type changes the combo box index, and scanTypeChanged writes it
+        # into self._params.scn.current_index, so remember the configured index first.
+        current_index = self._params.scn.current_index
+
+        for number, (name, cfg) in enumerate(self._params.scn.scans.items()):
+            flag = 1 << number
+            self._logger.info("Found scan config {0:s},{1:x}".format(name, flag))
+            # are there settings for this scan config?
+            if name in self._params.settings:
+                s = self._params.settings[name]
+                self._logger.debug("Found settings: {0:s}".format(dumps(s)))
+            else:
+                s = {}
+
+            self._guihelpers.append(scanGUIHelperFactory(name, flag, cfg, s, self))
+            self._octDialog.widgetScanConfig.addScanType(name, self._guihelpers[-1].edit_widget)
+
+        self._params.scn.current_index = current_index
+        self._octDialog.widgetScanConfig.setCurrentIndex(current_index)
+
+        # must initialize dispersion widget. Scan config widgets are initialized on creation
+        self._octDialog.widgetDispersion.setDispersion(self._params.vtx.dispersion)
+
+        # restore the data folder. If it no longer exists the group box keeps its current value for
+        # this run, but the saved value is left alone so the config isn't changed silently.
+        if self._params.data_root:
+            self._octDialog.gbSaveVolumes.setDataRoot(self._params.data_root)
+
+    def _teardownScanHelpers(self):
+        """Remove the scan GUI helpers, their edit widgets and plot widgets. The engine must be stopped."""
+        # the old engine was built with the old helpers' endpoints
+        self._vtxengine = None
+        while self._octDialog.stackedWidgetDummy.count():
+            w = self._octDialog.stackedWidgetDummy.widget(0)
+            self._octDialog.stackedWidgetDummy.removeWidget(w)
+            w.deleteLater()
+        self._octDialog.widgetScanConfig.clearScanTypes()
+        self._guihelpers = []
+
+    def _engineRunning(self) -> bool:
+        return self._vtxengine is not None and not self._vtxengine._engine.done
+
+    def _collectParams(self):
+        """Update self._params from the GUI (scan params, dispersion, plot settings)."""
         self._getAllParams()
         self._getPlotSettings()
+
+    def saveSettings(self):
+        """File > Save settings: write the current settings to the default config file."""
+        self._collectParams()
+        try:
+            self._params.save()
+        except OSError as e:
+            self._logger.error("Cannot save settings to %s: %s", self._params.path, e)
+            QMessageBox.critical(self._octDialog, "Save settings", "Cannot save settings:\n{0:s}".format(str(e)))
+            return
+        self._logger.info("Saved settings to %s", self._params.path)
+        self._octDialog.statusBar().showMessage("Saved settings to {0:s}".format(str(self._params.path)), 5000)
+
+    def saveSettingsAs(self):
+        """File > Save settings as: write the current settings to a file the user chooses."""
+        self._collectParams()
+        default_file = default_config_path.parent / datetime.now().strftime("octui-saved-%Y-%m-%d-%H%M.conf")
+        filename, _ = QFileDialog.getSaveFileName(
+            self._octDialog, "Save settings as", str(default_file), "Config files (*.conf);;All files (*)"
+        )
+        if not filename:
+            return
+        try:
+            self._params.save(filename)
+        except OSError as e:
+            self._logger.error("Cannot save settings to %s: %s", filename, e)
+            QMessageBox.critical(self._octDialog, "Save settings as", "Cannot save settings:\n{0:s}".format(str(e)))
+            return
+        self._logger.info("Saved settings to %s", filename)
+        self._octDialog.statusBar().showMessage("Saved settings to {0:s}".format(filename), 5000)
+
+    def loadSettings(self):
+        """File > Load settings from file: replace the current settings and rebuild the scan widgets."""
+        if self._engineRunning():
+            QMessageBox.information(self._octDialog, "Load settings", "Stop the engine before loading settings.")
+            return
+
+        # offer to save unsaved changes first
+        self._collectParams()
+        if self._params.isdirty():
+            button = QMessageBox.question(
+                self._octDialog,
+                "Load settings",
+                "Save current settings to {0:s} first?".format(str(self._params.path)),
+                QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel,
+            )
+            if button == QMessageBox.Cancel:
+                return
+            if button == QMessageBox.Save:
+                self.saveSettings()
+
+        filename, _ = QFileDialog.getOpenFileName(
+            self._octDialog,
+            "Load settings from file",
+            str(default_config_path.parent),
+            "Config files (*.conf);;All files (*)",
+        )
+        if not filename:
+            return
+
+        try:
+            new_params = OCTUiParams(config_file=filename)
+        except Exception as e:
+            self._logger.exception("Cannot load settings from %s", filename)
+            QMessageBox.critical(
+                self._octDialog, "Load settings", "Cannot load settings from {0:s}:\n{1:s}".format(filename, str(e))
+            )
+            return
+
+        # Save (and the prompt on exit) still write the default config file. The loaded settings
+        # don't match that file, so they count as unsaved changes.
+        new_params.path = self._params.path
+        new_params.mark_dirty()
+        self._params = new_params
+
+        self._teardownScanHelpers()
+        self._buildFromParams()
+        self._applyLogLevel()
+
+        self._logger.info("Loaded settings from %s", filename)
+        self._octDialog.statusBar().showMessage("Loaded settings from {0:s}".format(filename), 5000)
+
+    def dialogClosing(self):
+        self.stopClicked()
+        self._collectParams()
         if self._params.isdirty():
             dlg = QMessageBox(self._octDialog)
             dlg.setWindowTitle("OCTUi is exiting...")
@@ -244,6 +359,7 @@ class OCTUi(QObject):
             self._octDialog.pbEtc.setEnabled(False)
             self._octDialog.pbStart.setEnabled(False)
             self._octDialog.pbStop.setEnabled(True)
+            self._octDialog.actionLoadSettings.setEnabled(False)
 
         # Problems the user can fix: log a clear message, no traceback.
         except LaserNotOnError as e:
@@ -318,6 +434,7 @@ class OCTUi(QObject):
             self._octDialog.pbEtc.setEnabled(True)
             self._octDialog.pbStart.setEnabled(True)
             self._octDialog.pbStop.setEnabled(False)
+            self._octDialog.actionLoadSettings.setEnabled(True)
             if bStopEngineToo:
                 self._vtxengine.stop()
 

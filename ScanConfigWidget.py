@@ -58,6 +58,16 @@ class ScanConfigWidget(QGroupBox, Ui_ScanConfigWidget):
         # add page to stacked widget
         self.stackScanTypes.addWidget(w)
 
+    def clearScanTypes(self):
+        """Remove all scan types (drop-down items and edit widgets). Emits no scanTypeChanged."""
+        self.cbScanTypes.blockSignals(True)
+        self.cbScanTypes.clear()
+        self.cbScanTypes.blockSignals(False)
+        while self.stackScanTypes.count():
+            w = self.stackScanTypes.widget(0)
+            self.stackScanTypes.removeWidget(w)
+            w.deleteLater()
+
     def indexChanged(self, index):
         self.stackScanTypes.setCurrentIndex(index)
         self.scanTypeChanged.emit(index)
