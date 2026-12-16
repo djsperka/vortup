@@ -29,7 +29,7 @@ from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
 from ScanParams import RasterScanParams
 from TraceWidget import TraceWidget
 from ucdplots.display import CrossSectionImageWidget, RasterEnFaceWidget
-from VtxEngineParams import apply_scan_rate
+from VtxEngineParams import apply_scan_limits
 
 
 class RasterScanGUIHelper(ScanGUIHelper):
@@ -71,7 +71,7 @@ class RasterScanGUIHelper(ScanGUIHelper):
         cfg.volume_extent = params.volume_extent
         cfg.angle = radians(params.angle)
         cfg.flags = Flags(self.flags)
-        apply_scan_rate(cfg, self.octui._params.vtx)
+        apply_scan_limits(cfg, self.octui._params.vtx)
         scan = RasterScan()
         scan.initialize(cfg)
         return scan

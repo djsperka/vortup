@@ -133,20 +133,54 @@ VORTEX_DEFAULT_VELOCITY_LIMIT = 8000.0
 VORTEX_DEFAULT_ACCELERATION_LIMIT = 5.0e6
 
 
-def apply_scan_rate(cfg, vtx: VtxEngineParams) -> None:
+def galvo_position_limits(vtx: VtxEngineParams) -> tuple[Range, Range]:
+    """Scan positions (scan units) each galvo can reach within its voltage range, as (axis 0, axis 1).
+
+    Axis 0 of a scan drives the slow-axis output and axis 1 the fast-axis output (see
+    VtxBaseEngine: GalvoTarget channels 0 and 1). The NI output clips voltages outside the range.
+    """
+
+    def reach(voltage_range: Range, units_per_volt: float) -> Range:
+        a = voltage_range.min * units_per_volt
+        b = voltage_range.max * units_per_volt
+        return Range(min(a, b), max(a, b))
+
+    return (
+        reach(vtx.galvo_slow_voltage_range, vtx.galvo_slow_units_per_volt),
+        reach(vtx.galvo_fast_voltage_range, vtx.galvo_fast_units_per_volt),
+    )
+
+
+def apply_scan_limits(cfg, vtx: VtxEngineParams) -> None:
     """Tell a vortex scan config (RasterScanConfig, RadialScanConfig, FreeformScanConfig, ...) the
-    engine's sample rate and the galvo dynamics limits, before the scan is initialized.
+    engine's sample rate and the galvo limits, before the scan is initialized.
 
     The engine outputs one scan sample per swept-source trigger, but a scan is built separately and
     is planned for its own samples_per_second (100k by default): it must be told the engine's rate,
     or its flyback and corners are planned for the wrong time scale.
+
+    vortex plans the whole path (A-scans, flyback, corners, the return to the start and switches
+    between scans) within each axis's velocity, acceleration and position limits. The position
+    limits are the galvo voltage ranges times units/V, so nothing is clipped by the NI output. A
+    scan that cannot fit raises RuntimeError: from initialize() for velocity, but for position only
+    when its path is generated, so call check_scan() before giving a scan to the engine.
     """
     cfg.samples_per_second = vtx.ssrc_triggers_per_second
+    positions = galvo_position_limits(vtx)
     limits = cfg.limits  # a copy: modify, then assign back
-    for limit in limits:
+    for axis, limit in enumerate(limits):
         limit.velocity = vtx.galvo_velocity_limit
         limit.acceleration = vtx.galvo_acceleration_limit
+        if axis < len(positions):
+            limit.position = positions[axis]
     cfg.limits = limits
+
+
+def check_scan(scan):
+    """Generate the scan's path now, so a scan that does not fit its limits raises RuntimeError
+    here rather than in the engine. Returns the scan."""
+    scan.scan_buffer()
+    return scan
 
 
 @dataclass

@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import QApplication, QFileDialog, QLabel, QMessageBox
 from serial import SerialException
 from vortex.engine import Engine
 from vortex.storage import SimpleStackConfig, SimpleStackHeader
+from vortex_tools.scan import active_intervals
 
 from LaserSource import LaserNotOnError, LaserSource
 from OCTUiMainWindow import OCTUiMainWindow
@@ -23,7 +24,7 @@ from scanGUIHelperFactory import scanGUIHelperFactory
 from ScanPatternDialog import ScanPatternDialog
 from VtupUtilities import python_log_level
 from VtxEngine import VtxEngine
-from VtxEngineParams import AcquisitionType
+from VtxEngineParams import AcquisitionType, check_scan
 from VtxEngineParamsDialog import VtxEngineParamsDialog
 
 
@@ -47,6 +48,8 @@ class OCTUi(QObject):
         self._timer.timeout.connect(self.showTime)
         self._guihelpers = []
         self._scanPatternDialog: ScanPatternDialog | None = None
+        # set while the scan type selector is put back after a scan could not be built
+        self._reverting_scan_type = False
 
         # check git tags and dump to screen
         repo_directory = Path(__file__).parent.resolve()
@@ -67,6 +70,9 @@ class OCTUi(QObject):
         # showMessage) so the temporary message area stays free for the plots' key hints.
         self._labelClock = QLabel()
         self._octDialog.statusBar().addPermanentWidget(self._labelClock)
+        # timing of the scan being output (set when a scan is sent to the engine, cleared on stop)
+        self._labelScanTiming = QLabel()
+        self._octDialog.statusBar().addPermanentWidget(self._labelScanTiming)
         self._labelEngineStatus = QLabel("Not started...")
         self._octDialog.statusBar().addPermanentWidget(self._labelEngineStatus)
 
@@ -97,14 +103,24 @@ class OCTUi(QObject):
         self._octDialog.show()
 
     def scanTypeChanged(self, index: int):
+        previous = self._params.scn.current_index
         self._params.scn.current_index = index
         # only do this if the engine exists.
         # This isn't a clean way to test, as the existence of the engine might
         # not be the best test here.
         if self._vtxengine:
             self._octDialog.stackedWidgetDummy.setCurrentIndex(index)
+        if self._reverting_scan_type:
+            # going back to the scan that is still running: it needs no new scan
+            return
         helper = self._guihelpers[index]
-        self.connectCurrentScan(helper)
+        if not self.connectCurrentScan(helper) and self._engineRunning() and previous != index:
+            # the new scan could not be built, so the previous one is still running: select it again
+            self._reverting_scan_type = True
+            try:
+                self._octDialog.widgetScanConfig.setCurrentIndex(previous)
+            finally:
+                self._reverting_scan_type = False
         self._refreshScanPattern()
 
     def _currentHelper(self) -> ScanGUIHelper:
@@ -335,6 +351,19 @@ class OCTUi(QObject):
             # update params with ui
             self._getAllParams()
 
+            # check that the selected scan can be built with these settings and galvo limits
+            current = self._guihelpers[self._params.scn.current_index]
+            try:
+                check_scan(current.getScan())
+            except RuntimeError as e:
+                self._logger.error(
+                    "Cannot start: scan '%s' cannot be built: %s. Change its settings (smaller extent, more "
+                    "A-scans per B-scan) or the galvo limits in the Engine Configuration.",
+                    current.name,
+                    e,
+                )
+                return
+
             # get oct engine ready
             if self._vtxengine:
                 if not self._vtxengine._engine.done:
@@ -396,7 +425,8 @@ class OCTUi(QObject):
         except RuntimeError:
             self._logger.exception("Failed to start the OCT engine")
 
-    def connectCurrentScan(self, helper: ScanGUIHelper):
+    def connectCurrentScan(self, helper: ScanGUIHelper) -> bool:
+        """Send the helper's scan to the engine (if it exists). Returns False if the scan could not be built."""
 
         if helper.has_components():
             helper.components.null_endpoint.volume_callback = self.volumeCallback
@@ -405,12 +435,50 @@ class OCTUi(QObject):
             # the engine might not yet be created, if this is initialization
             if self._vtxengine:
                 self._logger.info("Connect scan '{0:s}' to engine.".format(helper.name))
-                self._vtxengine._engine.scan_queue.interrupt(helper.getScan())
+                try:
+                    scan = check_scan(helper.getScan())
+                except RuntimeError as e:
+                    # e.g. the path does not fit the galvo limits: the running scan is left alone
+                    self._logger.error(
+                        "Cannot use scan '%s': %s. Change its settings (smaller extent, more A-scans per B-scan) "
+                        "or the galvo limits in the Engine Configuration.",
+                        helper.name,
+                        e,
+                    )
+                    return False
+                # read the scan's timing before the engine has it
+                self._showScanTiming(helper.name, scan)
+                self._vtxengine._engine.scan_queue.interrupt(scan)
             else:
                 self._logger.info("Cannot connect scan '{0:s}' to engine yet...".format(helper.name))
 
         else:
             self._logger.info("Cannot connect scan '{0:s}' to engine (no components yet)...".format(helper.name))
+        return True
+
+    def _showScanTiming(self, name: str, scan) -> None:
+        """Show the time per A-scan and per volume of the scan being sent to the engine.
+
+        Scans are planned at the engine's sweep rate (apply_scan_limits), so one scan sample is one
+        sweep. A volume's samples include the flyback between B-scans.
+        """
+        try:
+            dt = scan.config.sampling_interval
+            samples = len(scan.scan_buffer())
+            acquired = sum(b - a + 1 for a, b, _ in active_intervals(scan.scan_markers(), last_sample=samples - 1))
+        except Exception:
+            self._logger.exception("Cannot read the timing of scan '%s'", name)
+            self._labelScanTiming.clear()
+            return
+        volume = samples * dt
+        self._labelScanTiming.setText(
+            "{0:s}: {1:.2f} µs/A-scan · {2:.1f} ms/volume ({3:.2f} vol/s)".format(
+                name, dt * 1e6, volume * 1e3, 1.0 / volume if volume > 0 else 0.0
+            )
+        )
+        self._labelScanTiming.setToolTip(
+            "{0:d} sweeps per volume, {1:d} of them acquired A-scans (the rest is flyback)".format(samples, acquired)
+        )
 
     def showTime(self):
         current_time = QDateTime.currentDateTime()
@@ -452,6 +520,8 @@ class OCTUi(QObject):
 
     def _stopGUI(self, bStopEngineToo):
         self._timer.stop()
+        self._labelScanTiming.clear()
+        self._labelScanTiming.setToolTip("")
         if self._vtxengine is not None:
             self._octDialog.pbEtc.setEnabled(True)
             self._octDialog.pbStart.setEnabled(True)

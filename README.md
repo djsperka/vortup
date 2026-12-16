@@ -46,7 +46,7 @@ The main window contains:
 * **Dispersion**: dispersion correction coefficients, which can be changed while running.
 * **Saving Volume Data**: the data folder and the volume-saving buttons.
 * **Plot area** (right side): live plots for the current scan. It is empty until the engine is started.
-* **Status bar**: the date and time, and the engine status (`Active: blk_util … disp_blks … inflight_blks …` while running).
+* **Status bar**: the date and time, and the engine status (`Active: blk_util … disp_blks … inflight_blks …` while running). While running it also shows the timing of the scan being output, for example `raster: 2.50 µs/A-scan · 623.0 ms/volume (1.61 vol/s)`. The time per volume includes the flyback between B-scans; hover over it for the number of sweeps and acquired A-scans per volume. It updates when a scan is sent to the engine (at **Start** and when you switch scan type), so edits to a scan's settings show once they take effect.
 
 <!-- TODO: add an updated, annotated screenshot of the main window here. -->
 
@@ -201,7 +201,15 @@ The galvanometers are driven by NI analog outputs. The checkbox in the *Galvo* t
 | **max velocity (units/s)** | Galvo velocity limit for both axes, in scan units per second. vortex plans the flyback between B-scans and the corners of each scan so they stay within this limit and the acceleration limit. | 32000 |
 | **max accel (units/s²)** | Galvo acceleration limit for both axes, in scan units per second². | 8e7 |
 
-Each scan is planned for the engine's **sweep/s** rate (one galvo sample per sweep), within the two limits above. Higher limits give shorter flyback and faster volumes, but the mirrors must be able to follow. Settings files from before these two settings existed get the limits their scans were effectively run with. Those are vortex's defaults (8000 units/s and 5e6 units/s²) scaled to the sweep rate: ×(sweep/s ÷ 100000) for velocity and the square of that for acceleration, which is 32000 and 8e7 at 400000 sweeps/s. Their scans therefore don't change. To calibrate the limits for your galvos, see the `galvo_tuner.py` demo in vortex.
+Each scan is planned for the engine's **sweep/s** rate (one galvo sample per sweep). vortex plans the whole galvo path within the two limits above and within each axis's voltage range: *limits(V)* × *units/V*, for example ±3 V × 2.5 = ±7.5 scan units. The whole path includes the A-scans, the flyback between B-scans, the return to the start of the volume, and switches between scans. Without the position limit, flyback that overshoots would be clipped by the NI output without warning. Higher limits give shorter flyback and faster volumes, but the mirrors must be able to follow. *sweep/s* must be the laser's actual sweep rate: the galvo output is clocked by the laser, so a wrong value scales the real velocity by the error, and the real acceleration by its square.
+
+A scan that cannot fit these limits is refused, and the log says why (for example `axis 0 violated lower position limit during motion planning: -9.70 < -7.5`):
+
+* **Start** does not start the engine.
+* Switching to that scan type while running keeps the current scan running and selects it again. To fix the refused scan, stop the engine, select it, and change its settings.
+* The [scan pattern window](#show-scan-pattern) shows the message.
+
+To make a scan fit, reduce its extent, increase its A-scans per B-scan (slower lines need less room to stop), or raise the acceleration limit. Stopping from speed v at acceleration a takes v²/(2a) of travel beyond the end of each line. Settings files from before these two settings existed get the limits their scans were effectively run with. Those are vortex's defaults (8000 units/s and 5e6 units/s²) scaled to the sweep rate: ×(sweep/s ÷ 100000) for velocity and the square of that for acceleration, which is 32000 and 8e7 at 400000 sweeps/s. Their scans therefore don't change. To calibrate the limits for your galvos, see the `galvo_tuner.py` demo in vortex.
 
 #### Strobe
 

@@ -112,6 +112,10 @@ class ScanPatternDialog(QDialog):
             with rc_context(_STYLE):
                 self._drawSpace(buffer, markers, title)
                 self._drawTime(buffer, markers, dt, title)
+        except RuntimeError as e:
+            # from vortex, e.g. the scan does not fit the galvo limits
+            self._logger.error("Cannot plot the scan pattern: %s", e)
+            self._label.setText("Cannot plot the scan pattern: {0}".format(e))
         except Exception as e:
             self._logger.exception("Cannot plot the scan pattern")
             self._label.setText("Cannot plot the scan pattern: {0}".format(e))

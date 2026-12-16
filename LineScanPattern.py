@@ -2,7 +2,7 @@
 
 The engine (and the strobe output) run at one sample per swept-source trigger, flyback included. A
 time T after the start of a volume is therefore sample round(T * f), where f is the engine's
-ssrc_triggers_per_second. The scan is told that rate (apply_scan_rate), so its sampling interval is
+ssrc_triggers_per_second. The scan is told that rate (apply_scan_limits), so its sampling interval is
 1 / f.
 
 vortex adds flyback samples after every B-scan (how many depends on the galvo dynamics limits), so
@@ -23,7 +23,7 @@ from vortex.marker import Flags, SegmentBoundary
 from vortex.scan import FreeformScan, FreeformScanConfig, RasterScanConfig, Segment
 
 from ScanParams import LineScanParams
-from VtxEngineParams import VtxEngineParams, apply_scan_rate
+from VtxEngineParams import VtxEngineParams, apply_scan_limits
 
 
 def line_segments(params: LineScanParams, flags: int = 0) -> list[Segment]:
@@ -44,7 +44,7 @@ def line_scan(segments: list[Segment], loop: bool, vtx: VtxEngineParams) -> Free
     ffsc = FreeformScanConfig()
     ffsc.pattern = segments
     ffsc.loop = loop
-    apply_scan_rate(ffsc, vtx)
+    apply_scan_limits(ffsc, vtx)
     scan = FreeformScan()
     scan.initialize(ffsc)
     return scan

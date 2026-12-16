@@ -29,6 +29,7 @@ from ScanGUIHelper import ScanGUIHelper, ScanGUIHelperComponents
 from ScanParams import LineScanParams
 from TraceWidget import TraceWidget
 from ucdplots.display import CrossSectionImageWidget
+from VtxEngineParams import check_scan
 
 
 class LineScanGUIHelper(ScanGUIHelper):
@@ -62,8 +63,12 @@ class LineScanGUIHelper(ScanGUIHelper):
 
     def triggerAndSave(self):
         self._logger.info("LineScanGUIHelper::triggerAndSave")
-        scan1 = self.getScan(doStrobe=True)
-        scan2 = self.getScan(doStrobe=False)
+        try:
+            scan1 = check_scan(self.getScan(doStrobe=True))
+            scan2 = check_scan(self.getScan(doStrobe=False))
+        except RuntimeError as e:
+            self._logger.error("Trigger+Save: cannot build the line scan: %s", e)
+            return
         self.octui._vtxengine._engine.scan_queue.interrupt(scan1, callback=self.cbScan1)
         self.octui._vtxengine._engine.scan_queue.append(scan2, callback=self.cbScan2)
 
