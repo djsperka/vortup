@@ -20,6 +20,7 @@ from OCTUiMainWindow import OCTUiMainWindow
 from OCTUiParams import OCTUiParams, default_config_path
 from ScanGUIHelper import ScanGUIHelper
 from scanGUIHelperFactory import scanGUIHelperFactory
+from ScanPatternDialog import ScanPatternDialog
 from VtupUtilities import python_log_level
 from VtxEngine import VtxEngine
 from VtxEngineParams import AcquisitionType
@@ -45,6 +46,7 @@ class OCTUi(QObject):
         self._timer = QTimer()
         self._timer.timeout.connect(self.showTime)
         self._guihelpers = []
+        self._scanPatternDialog: ScanPatternDialog | None = None
 
         # check git tags and dump to screen
         repo_directory = Path(__file__).parent.resolve()
@@ -84,6 +86,7 @@ class OCTUi(QObject):
         self._octDialog.actionSaveSettings.triggered.connect(self.saveSettings)
         self._octDialog.actionSaveSettingsAs.triggered.connect(self.saveSettingsAs)
         self._octDialog.actionLoadSettings.triggered.connect(self.loadSettings)
+        self._octDialog.actionShowScanPattern.triggered.connect(self.showScanPattern)
         self._octDialog.dialogClosing.connect(self.dialogClosing)
         self._octDialog.pbEtc.clicked.connect(self.etcClicked)
         self._octDialog.pbStart.clicked.connect(self.startClicked)
@@ -102,6 +105,24 @@ class OCTUi(QObject):
             self._octDialog.stackedWidgetDummy.setCurrentIndex(index)
         helper = self._guihelpers[index]
         self.connectCurrentScan(helper)
+        self._refreshScanPattern()
+
+    def _currentHelper(self) -> ScanGUIHelper:
+        return self._guihelpers[self._params.scn.current_index]
+
+    def showScanPattern(self):
+        """Show the window that plots the selected scan type's pattern."""
+        if self._scanPatternDialog is None:
+            self._scanPatternDialog = ScanPatternDialog(self._currentHelper, self._octDialog)
+        self._scanPatternDialog.refresh()
+        self._scanPatternDialog.show()
+        self._scanPatternDialog.raise_()
+        self._scanPatternDialog.activateWindow()
+
+    def _refreshScanPattern(self):
+        # the scan type or the helpers changed: redraw the pattern window if it is open
+        if self._scanPatternDialog is not None and self._scanPatternDialog.isVisible():
+            self._scanPatternDialog.refresh()
 
     def dispersionChanged(self, dispersion: tuple[float, float]):
         if self._vtxengine is not None:
@@ -247,6 +268,7 @@ class OCTUi(QObject):
 
         self._teardownScanHelpers()
         self._buildFromParams()
+        self._refreshScanPattern()
         self._applyLogLevel()
 
         self._logger.info("Loaded settings from %s", filename)

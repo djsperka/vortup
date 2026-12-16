@@ -14,6 +14,7 @@ VORTUP controls the UC Davis SLO-OCT instrument: it acquires, processes, display
 * [Operation](#operation)
   * [Starting and stopping](#starting-and-stopping)
   * [Save and Load settings](#save-and-load-settings)
+  * [Show scan pattern](#show-scan-pattern)
   * [Scan types](#scan-types)
   * [Saving volumes](#saving-volumes)
   * [Plot key commands](#plot-key-commands)
@@ -38,6 +39,7 @@ There are four scan types: **Raster** (volume imaging), **Aiming** (two orthogon
 The main window contains:
 
 * **File menu**: save the current settings, or load settings from a file. See [Save and Load settings](#save-and-load-settings).
+* **View menu**: plot the selected scan type's pattern. See [Show scan pattern](#show-scan-pattern).
 * **Scan Configuration**: a *Scan type* selector and the parameters for the selected scan.
 * **Engine Configuration**: opens the [Engine Parameters dialog](#engine-parameters-dialog).
 * **Start** / **Stop**: start and stop the OCT engine.
@@ -265,6 +267,16 @@ Loading settings:
 * If the file can't be read as a settings file, shows an error and leaves the current settings unchanged.
 
 Any `.conf` file in this format can be loaded, including the `.conf` files written next to saved volumes (see [Saving volumes](#saving-volumes)). This restores the settings used for a recording.
+
+### Show scan pattern
+
+**View → Show scan pattern...** opens a window that plots the pattern of the scan type selected in *Scan Configuration*, using the values shown there. You don't need to press Start first. The plot is made from the scan that vortex would be given if the scan started now. Use it to check the extents, angle and direction of a scan.
+
+* **Space** tab: the path in x and y. Coloured points are where A-scans are acquired. Their colour runs from dark blue at the start of the volume to yellow at the end. The red dot marks the first A-scan. Black x marks show the flyback between B-scans, when nothing is acquired. Large scans show only some of their points, and the title says so.
+* **Time** tab: position, velocity and acceleration of each axis over one volume. Acquired stretches are shaded.
+* x is the galvo slow channel and y is the fast channel. Values are in scan units, before the conversion to volts (*units/volt* in the Engine Parameters dialog). If a galvo's units/volt is negative, or the galvos are mounted differently, the instrument's pattern is mirrored or rotated compared with this plot.
+* **Angle** rotates the pattern counter-clockwise. At 0°, B-scans run along y, the fast axis.
+* The window stays open while you work. Press **Refresh** after changing a value. It redraws on its own when you choose another scan type or load settings.
 
 ### Scan types
 

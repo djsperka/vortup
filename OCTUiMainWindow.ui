@@ -144,7 +144,14 @@
     <addaction name="separator"/>
     <addaction name="actionLoadSettings"/>
    </widget>
+   <widget class="QMenu" name="menuView">
+    <property name="title">
+     <string>&amp;View</string>
+    </property>
+    <addaction name="actionShowScanPattern"/>
+   </widget>
    <addaction name="menuFile"/>
+   <addaction name="menuView"/>
   </widget>
   <widget class="QStatusBar" name="statusbar"/>
   <action name="actionSaveSettings">
@@ -178,6 +185,14 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+O</string>
+   </property>
+  </action>
+  <action name="actionShowScanPattern">
+   <property name="text">
+    <string>Show scan &amp;pattern...</string>
+   </property>
+   <property name="toolTip">
+    <string>Plot the scan pattern of the selected scan type, using the settings shown</string>
    </property>
   </action>
  </widget>

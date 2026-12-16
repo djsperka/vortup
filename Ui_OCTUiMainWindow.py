@@ -67,6 +67,8 @@ class Ui_OCTUiMainWindow(object):
         self.menubar.setObjectName("menubar")
         self.menuFile = QtWidgets.QMenu(self.menubar)
         self.menuFile.setObjectName("menuFile")
+        self.menuView = QtWidgets.QMenu(self.menubar)
+        self.menuView.setObjectName("menuView")
         OCTUiMainWindow.setMenuBar(self.menubar)
         self.statusbar = QtWidgets.QStatusBar(OCTUiMainWindow)
         self.statusbar.setObjectName("statusbar")
@@ -77,11 +79,15 @@ class Ui_OCTUiMainWindow(object):
         self.actionSaveSettingsAs.setObjectName("actionSaveSettingsAs")
         self.actionLoadSettings = QtWidgets.QAction(OCTUiMainWindow)
         self.actionLoadSettings.setObjectName("actionLoadSettings")
+        self.actionShowScanPattern = QtWidgets.QAction(OCTUiMainWindow)
+        self.actionShowScanPattern.setObjectName("actionShowScanPattern")
         self.menuFile.addAction(self.actionSaveSettings)
         self.menuFile.addAction(self.actionSaveSettingsAs)
         self.menuFile.addSeparator()
         self.menuFile.addAction(self.actionLoadSettings)
+        self.menuView.addAction(self.actionShowScanPattern)
         self.menubar.addAction(self.menuFile.menuAction())
+        self.menubar.addAction(self.menuView.menuAction())
 
         self.retranslateUi(OCTUiMainWindow)
         QtCore.QMetaObject.connectSlotsByName(OCTUiMainWindow)
@@ -95,6 +101,7 @@ class Ui_OCTUiMainWindow(object):
         self.groupBox.setTitle(_translate("OCTUiMainWindow", "Dispersion"))
         self.gbSaveVolumes.setTitle(_translate("OCTUiMainWindow", "Saving Volume Data"))
         self.menuFile.setTitle(_translate("OCTUiMainWindow", "&File"))
+        self.menuView.setTitle(_translate("OCTUiMainWindow", "&View"))
         self.actionSaveSettings.setText(_translate("OCTUiMainWindow", "&Save settings"))
         self.actionSaveSettings.setToolTip(_translate("OCTUiMainWindow", "Save current settings to ~/.octui/octui.conf"))
         self.actionSaveSettings.setShortcut(_translate("OCTUiMainWindow", "Ctrl+S"))
@@ -104,6 +111,8 @@ class Ui_OCTUiMainWindow(object):
         self.actionLoadSettings.setText(_translate("OCTUiMainWindow", "&Load settings from file..."))
         self.actionLoadSettings.setToolTip(_translate("OCTUiMainWindow", "Load settings from a config file"))
         self.actionLoadSettings.setShortcut(_translate("OCTUiMainWindow", "Ctrl+O"))
+        self.actionShowScanPattern.setText(_translate("OCTUiMainWindow", "Show scan &pattern..."))
+        self.actionShowScanPattern.setToolTip(_translate("OCTUiMainWindow", "Plot the scan pattern of the selected scan type, using the settings shown"))
 from DispersionWidget import DispersionWidget
 from SaveVolumeGroupBox import SaveVolumeGroupBox
 from ScanConfigWidget import ScanConfigWidget
